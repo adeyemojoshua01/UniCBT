@@ -61,16 +61,18 @@ A fluid is a substance that cannot resist deformation under the influence of she
 ---
 
 ## 5. Application of Fluid Mechanics
-1.  **Civil Engineering:** Designing dams, water supply systems, bridges, and sewage systems.
-2.  **Irrigation:** Designing canals, drainage systems, and pumps for agriculture.
-3.  **Mechanical Engineering:** Designing pumps, turbines, HVAC systems, and internal combustion engines.
-4.  **Ocean Engineering:** Studying wave dynamics, ship design, and offshore structures.
-5.  **Medicine:** Understanding blood flow (hemodynamics), designing ventilators, and medical devices.
-6.  **Military:** Submarine design, ballistics, and aerodynamics of aircraft.
-7.  **Pipelines:** Transporting water, oil, and natural gas over long distances.
-8.  **Aerospace Engineering:** Designing aircraft wings, rocket engines, and studying aerodynamics.
-9.  **Meteorology:** Weather forecasting, studying wind patterns, and atmospheric dynamics.
-10. **Chemical Engineering:** Designing reactors, mixing processes, and pipeline transport of chemicals.
+1.  **Aerodynamic:** The study of how air moves around solid objects and the forces it produces (e.g., lift and drag).
+2.  **Hydraulic:** The study and use of liquids (usually water/oil) in motion to transmit force or power.
+3.  **Civil Engineering:** Designing dams, water supply systems, bridges, and sewage systems.
+4.  **Irrigation:** Designing canals, drainage systems, and pumps for agriculture.
+5.  **Mechanical Engineering:** Designing pumps, turbines, HVAC systems, and internal combustion engines.
+6.  **Ocean Engineering:** Studying wave dynamics, ship design, and offshore structures.
+7.  **Medicine:** Understanding blood flow (hemodynamics), designing ventilators, and medical devices.
+8.  **Military:** Submarine design, ballistics, and aerodynamics of aircraft.
+9.  **Pipelines:** Transporting water, oil, and natural gas over long distances.
+10.  **Aerospace Engineering:** Designing aircraft wings, rocket engines, and studying aerodynamics.
+11.  **Meteorology:** Weather forecasting, studying wind patterns, and atmospheric dynamics.
+12. **Chemical Engineering:** Designing reactors, mixing processes, and pipeline transport of chemicals.
 `;
 
 window.CBT_SUBJECT_IMAGES = window.CBT_SUBJECT_IMAGES || {};
