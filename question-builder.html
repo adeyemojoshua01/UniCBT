@@ -2,1343 +2,420 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>eduCBT — Question Builder Pro</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>eduCBT — Question Builder</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛠️</text></svg>">
-<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
-<script>window.tailwind = window.tailwind || {}; window.tailwind.config = { theme: { extend: { colors: { brand: '#6366f1', amber: '#f59e0b', ink: '#0B1020' } } } };</script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
-<script>
-window.MathJax = {
-  tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']] },
-  options: { ignoreHtmlClass: 'no-mathjax' },
-  chtml: { displayOverflow: 'linebreak', linebreaks: { inline: true } },   // long equations wrap instead of running out of the box
-  startup: { typeset: false }
-};
-</script>
+<script>window.MathJax={tex:{inlineMath:[['$','$'],['\\(','\\)']],displayMath:[['$$','$$'],['\\[','\\]']]},chtml:{displayOverflow:'linebreak',linebreaks:{inline:true}},startup:{typeset:false}};</script>
 <script async src="https://cdn.jsdelivr.net/npm/mathjax@4.1.3/tex-chtml.js"></script>
 <style>
-  html { color-scheme: dark; }
-  body { background: #070A12; color: #E7EEF6; -webkit-tap-highlight-color: transparent; }
-  * { scrollbar-width: thin; scrollbar-color: #25304d transparent; }
-  *::-webkit-scrollbar { width: 6px; height: 6px; } *::-webkit-scrollbar-thumb { background:#25304d; border-radius:8px; }
-  .panel { background: #0B1020; border: 1px solid #1e2740; }
-  .field { background:#101830; border:1px solid #26314f; color:#E7EEF6; border-radius:10px; width:100%; padding:10px 12px; font-size:13px; }
-  .field:focus { outline:none; border-color:#6366f1; box-shadow:0 0 0 3px rgba(99,102,241,.2); }
-  .lbl { font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:#8598AC; display:block; margin-bottom:5px; }
-  .btn { display:inline-flex; align-items:center; gap:7px; padding:8px 13px; border-radius:9px; font-size:12px; font-weight:700; cursor:pointer; border:1px solid transparent; transition:.15s; white-space:nowrap; }
-  .btn-indigo { background:#4f46e5; color:#fff; } .btn-indigo:hover { background:#4338ca; }
-  .btn-amber { background:#f59e0b; color:#1f1300; } .btn-amber:hover { background:#fbbf24; }
-  .btn-ghost { background:#111a2e; color:#B7C6D4; border-color:#26314f; } .btn-ghost:hover { background:#17223a; color:#fff; }
-  .btn-danger { background:rgba(225,29,72,.14); color:#fb7185; border-color:rgba(225,29,72,.35); } .btn-danger:hover { background:rgba(225,29,72,.24); }
-  .chip { display:inline-flex; align-items:center; gap:5px; padding:3px 9px; border-radius:999px; font-size:10px; font-weight:800; letter-spacing:.04em; cursor:pointer; border:1px solid transparent; }
-  .chip.active { background: rgba(99,102,241,.2); color: #c7d2fe; border-color: rgba(99,102,241,.5); }
-  .chip.inactive { background: #111a2e; color: #8598AC; border-color: #26314f; }
-  .modal-shell { position:fixed; inset:0; z-index:80; background:rgba(2,6,15,.85); backdrop-filter:blur(6px); display:flex; align-items:flex-start; justify-content:center; padding:20px 14px; overflow-y:auto; }
-  .modal-card { width:100%; max-width:720px; background:#0B1020; border:1px solid #26314f; border-radius:16px; box-shadow:0 30px 80px rgba(0,0,0,.6); overflow:hidden; margin:auto; }
-  .hidden { display:none !important; }
-  .fmt { white-space:pre-wrap; word-break:break-word; min-width:0; max-width:100%; }
-  .qcard { background:#0B1020; border:1px solid #1e2740; border-radius:14px; }
-  mjx-container { max-width:100% !important; overflow-x:auto; overflow-y:hidden; }
-  mjx-container[display="true"] { display:block !important; width:100% !important; max-width:100% !important; overflow-x:auto !important; }
-  .tab-btn { flex: 1; padding: 14px 0; font-size: 13px; font-weight: 700; color: #8598AC; border-bottom: 2px solid transparent; transition: all 0.2s; text-align: center; }
-  .tab-btn.active { color: #f59e0b; border-bottom-color: #f59e0b; background: rgba(245, 158, 11, 0.05); }
-  .pane { display: none; }
-  .pane.active { display: block; animation: fadeIn 0.3s ease; }
-  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
-  
-  details > summary { list-style: none; cursor: pointer; }
-  details > summary::-webkit-details-marker { display: none; }
-  .tree-spine { border-left: 1px solid #1e2740; margin-left: 10px; padding-left: 10px; }
-  .folder-icon { transition: transform 0.2s; }
-  details[open] > summary .folder-icon { transform: rotate(90deg); }
+:root{--bg:#f5f6fa;--pn:#fff;--pn2:#f0f2f8;--bd:#dfe3ee;--tx:#1b2033;--mu:#6b7389;--ac:#4f46e5;--ac2:#eef0ff;--ok:#16a34a;--wr:#d97706;--er:#e11d48;--sh:0 8px 30px rgba(20,30,70,.15)}
+@media(prefers-color-scheme:dark){:root{--bg:#0a0e1a;--pn:#111830;--pn2:#0c1224;--bd:#242e4d;--tx:#e6ecf6;--mu:#8a98b5;--ac:#818cf8;--ac2:#1d2450;--ok:#34d399;--wr:#fbbf24;--er:#fb7185;--sh:0 8px 30px rgba(0,0,0,.5)}}
+*{box-sizing:border-box;scrollbar-width:thin}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--tx);font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer}
+.app{display:grid;grid-template-columns:280px 1fr;grid-template-rows:56px 1fr;height:100dvh}
+header{grid-column:1/-1;display:flex;align-items:center;gap:8px;padding:0 12px;background:var(--pn);border-bottom:1px solid var(--bd)}
+.logo{width:34px;height:34px;border-radius:10px;background:var(--ac);color:#fff;display:grid;place-items:center}
+.sp{flex:1}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:9px;border:1px solid var(--bd);background:var(--pn);font-weight:600;font-size:13px;white-space:nowrap}
+.btn:hover{border-color:var(--ac)}
+.btn.pr{background:var(--ac);border-color:var(--ac);color:#fff}.btn.wr{background:var(--wr);border-color:var(--wr);color:#1f1300}
+.btn.dg{color:var(--er)}.btn.sm{padding:4px 8px;font-size:12px}
+.ic{border:0;background:none;color:var(--mu);padding:4px 6px;border-radius:6px}.ic:hover{color:var(--ac);background:var(--ac2)}
+.pill{font-size:11px;font-weight:700;padding:3px 9px;border-radius:99px;background:var(--pn2);color:var(--ok)}
+aside{background:var(--pn);border-right:1px solid var(--bd);overflow:auto;padding:10px}
+.sub{display:flex;align-items:center;gap:4px;padding:7px 8px;border-radius:8px;cursor:pointer}
+.sub:hover{background:var(--pn2)}.sub.on{background:var(--ac2);color:var(--ac);font-weight:700}
+.sub .n{margin-left:auto;font-size:11px;color:var(--mu)}
+.sub .ic{opacity:0}.sub:hover .ic{opacity:1}
+.lv1{font-weight:800;font-size:13px}.lv2{margin-left:14px}.lv3{margin-left:30px;font-size:13px}
+.cap{font-size:10px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--mu);margin:12px 8px 4px}
+main{display:flex;flex-direction:column;min-width:0;overflow:hidden}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 14px;background:var(--pn);border-bottom:1px solid var(--bd)}
+.bar h2{margin:0;font-size:16px}
+.seg{display:flex;border:1px solid var(--bd);border-radius:9px;overflow:hidden}
+.seg button{border:0;background:none;padding:6px 11px;font-size:12px;font-weight:700;color:var(--mu)}
+.seg button.on{background:var(--ac);color:#fff}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:8px 14px;background:var(--pn);border-bottom:1px solid var(--bd)}
+.chip{border:1px solid var(--bd);background:var(--pn2);border-radius:99px;padding:4px 11px;font-size:12px;font-weight:700;white-space:nowrap;color:var(--mu)}
+.chip.on{background:var(--ac2);border-color:var(--ac);color:var(--ac)}
+.body{flex:1;min-height:0;overflow:auto}
+.split{display:grid;grid-template-columns:350px 1fr;height:100%}
+.split>div{overflow:auto;min-width:0}
+#qlist{border-right:1px solid var(--bd);padding:10px;background:var(--pn2)}
+#ed{padding:14px}
+.grp{display:flex;align-items:center;gap:6px;margin:14px 0 6px;font-weight:800;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--mu)}
+.grp:first-child{margin-top:0}.grp b{color:var(--tx)}
+.qi{display:flex;gap:9px;padding:9px 10px;border:1px solid var(--bd);border-radius:10px;background:var(--pn);margin-bottom:6px;cursor:pointer;align-items:flex-start}
+.qi:hover{border-color:var(--ac)}.qi.on{border-color:var(--ac);box-shadow:0 0 0 2px var(--ac2)}
+.num{min-width:30px;height:26px;border-radius:7px;background:var(--ac2);color:var(--ac);font-weight:800;font-size:12px;display:grid;place-items:center}
+.qt{flex:1;min-width:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:13px}
+.tag{font-size:10px;font-weight:800;padding:2px 7px;border-radius:6px;background:var(--pn2);color:var(--mu);border:1px solid var(--bd)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--ok);margin-top:9px;flex:none}.dot.bad{background:var(--wr)}
+.addrow{border:1px dashed var(--bd);border-radius:10px;padding:7px;text-align:center;color:var(--ac);font-weight:700;font-size:12px;background:none;width:100%}
+.card{background:var(--pn);border:1px solid var(--bd);border-radius:14px;padding:14px;margin-bottom:12px}
+.lbl{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--mu);display:block;margin-bottom:5px}
+.field{width:100%;background:var(--pn2);border:1px solid var(--bd);color:var(--tx);border-radius:10px;padding:9px 11px;font:inherit;font-size:14px}
+.field:focus{outline:2px solid var(--ac2);border-color:var(--ac)}
+textarea.field{resize:vertical;min-height:90px}
+.pv{margin-top:6px;padding:8px 10px;border-radius:8px;background:var(--pn2);border:1px dashed var(--bd);font-size:13px;white-space:pre-wrap;word-break:break-word}
+.pv:empty::before{content:'Live preview';color:var(--mu);font-style:italic}
+.nav{display:flex;gap:5px;overflow-x:auto;padding-bottom:8px;align-items:center}
+.nb{min-width:34px;height:32px;border-radius:8px;border:1px solid var(--bd);background:var(--pn);font-weight:700;font-size:12px}
+.nb.on{background:var(--ac);color:#fff;border-color:var(--ac)}.nb.bad{border-color:var(--wr)}
+.opt{display:flex;gap:8px;align-items:center;margin-bottom:8px}.opt input[type=radio]{accent-color:var(--ac);width:18px;height:18px}
+.opt .l{font-weight:800;width:16px}.opt.ok .l{color:var(--ok)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;padding:14px}
+.gcard{background:var(--pn);border:1px solid var(--bd);border-radius:12px;padding:11px;cursor:pointer}.gcard:hover{border-color:var(--ac)}
+.gcard .qt{-webkit-line-clamp:3;margin-top:6px}
+.sec{grid-column:1/-1;font-weight:800;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--mu);margin-top:6px}
+.empty{padding:40px;text-align:center;color:var(--mu)}
+.modal{position:fixed;inset:0;z-index:80;background:rgba(5,8,20,.6);backdrop-filter:blur(4px);display:none;align-items:flex-start;justify-content:center;padding:20px 12px;overflow:auto}
+.modal.open{display:flex}
+.mc{background:var(--pn);border:1px solid var(--bd);border-radius:16px;width:100%;max-width:560px;box-shadow:var(--sh);margin:auto}
+.mh{display:flex;align-items:center;justify-content:space-between;padding:13px 16px;border-bottom:1px solid var(--bd);font-weight:800}
+.mb{padding:16px;display:grid;gap:12px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#gh{position:fixed;top:0;right:0;bottom:0;width:320px;max-width:92vw;background:var(--pn);border-left:1px solid var(--bd);z-index:70;transform:translateX(100%);transition:.25s;display:flex;flex-direction:column;box-shadow:var(--sh)}
+#gh.open{transform:none}
+#toasts{position:fixed;top:64px;right:12px;z-index:99;display:grid;gap:6px}
+.toast{background:var(--ac);color:#fff;padding:9px 14px;border-radius:9px;font-weight:700;font-size:13px;box-shadow:var(--sh)}.toast.error{background:var(--er)}.toast.success{background:var(--ok)}
+.mob{display:none}
+.mbar{display:none}
+@media(max-width:860px){
+ .app{grid-template-columns:1fr}
+ aside{position:fixed;left:0;top:56px;bottom:0;width:290px;max-width:88vw;z-index:60;transform:translateX(-100%);transition:.25s;box-shadow:var(--sh)}
+ aside.open{transform:none}
+ .mob{display:inline-flex}.hm{display:none}
+ .split{grid-template-columns:1fr}
+ .split.ed #qlist,.split:not(.ed) #ed{display:none}
+ #qlist{border:0}
+ .mbar{display:flex;gap:8px;padding:8px 12px;background:var(--pn);border-top:1px solid var(--bd)}
+ .mbar .btn{flex:1;justify-content:center}
+ .app{grid-template-rows:56px 1fr}
+}
+details summary{list-style:none;cursor:pointer}
+mjx-container{max-width:100%;overflow-x:auto;overflow-y:hidden}
 </style>
 </head>
-<body class="h-[100dvh] flex flex-col overflow-hidden">
-
-<header class="flex-none h-[62px] border-b border-[#1e2740] bg-[#080d18] flex items-center px-3 justify-between z-50">
-  <div class="flex items-center gap-2.5 min-w-0">
-    <div class="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center shrink-0"><i class="fas fa-pen-ruler text-white text-sm"></i></div>
-    <div class="min-w-0 hidden sm:block">
-      <div class="font-extrabold text-sm leading-tight">Question Builder Pro</div>
-      <div class="text-[10px] text-slate-500 leading-tight">authoring studio</div>
-    </div>
-  </div>
-  
-  <div class="flex items-center gap-2">
-    <span id="saved-pill" class="chip bg-emerald-500/15 text-emerald-400 hidden sm:inline-flex">Ready</span>
-    <button onclick="B.undo()" class="btn btn-ghost !px-2.5" title="Undo"><i class="fas fa-rotate-left"></i></button>
-    <button onclick="B.openModal('paste-modal')" class="btn btn-ghost !text-amber-300 !border-amber-500/30"><i class="fas fa-paste"></i><span class="hidden sm:inline">Paste</span></button>
-    <button onclick="B.toggleGhSidebar(true)" class="btn btn-ghost !text-indigo-300 !border-indigo-500/30"><i class="fab fa-github"></i><span class="hidden sm:inline">Repo</span></button>
-  </div>
+<body>
+<div class="app">
+<header>
+ <button class="btn mob" onclick="B.side()" title="Menu"><i class="fas fa-bars"></i></button>
+ <div class="logo"><i class="fas fa-pen-ruler"></i></div>
+ <b class="hm">Question Builder</b>
+ <span class="sp"></span>
+ <span id="pill" class="pill hm">Ready</span>
+ <button class="btn" onclick="B.undo()" title="Undo (Ctrl+Z)"><i class="fas fa-rotate-left"></i></button>
+ <button class="btn hm" onclick="B.redo()" title="Redo (Ctrl+Y)"><i class="fas fa-rotate-right"></i></button>
+ <button class="btn" onclick="B.modal('io')"><i class="fas fa-file-import"></i><span class="hm">Import / Export</span></button>
+ <button class="btn" onclick="B.gh(true)"><i class="fab fa-github"></i><span class="hm">Repo</span></button>
+ <button class="btn wr hm" onclick="B.openPublish()"><i class="fas fa-cloud-arrow-up"></i>Publish</button>
 </header>
-
-<main class="flex-grow flex flex-col overflow-hidden relative">
-  <div class="flex-none flex border-b border-[#1e2740] bg-[#0B1020] z-10">
-    <button onclick="B.switchTab('structure')" id="tab-structure" class="tab-btn active"><i class="fas fa-sitemap mr-1.5"></i> Structure</button>
-    <button onclick="B.switchTab('content')" id="tab-content" class="tab-btn"><i class="fas fa-file-lines mr-1.5"></i> Content</button>
-    <button onclick="B.switchTab('preview')" id="tab-preview" class="tab-btn"><i class="fas fa-eye mr-1.5"></i> Preview</button>
-  </div>
-
-  <div class="flex-grow overflow-y-auto p-4 pb-24 relative" id="workspace">
-    <div id="pane-structure" class="pane active"><div id="structure-content"></div></div>
-    <div id="pane-content" class="pane"><div id="content-header" class="mb-4"></div><div id="content-body"></div></div>
-    <div id="pane-preview" class="pane"><div id="preview-content"></div></div>
-  </div>
+<aside id="side"></aside>
+<main>
+ <div id="head"></div>
+ <div class="body" id="body"></div>
+ <div class="mbar"><button class="btn pr" onclick="B.addQ()"><i class="fas fa-plus"></i>New question</button><button class="btn wr" onclick="B.openPublish()"><i class="fas fa-cloud-arrow-up"></i>Publish</button></div>
 </main>
-
-<div class="fixed bottom-0 left-0 w-full bg-[#0B1020]/95 backdrop-blur border-t border-[#1e2740] p-3 flex gap-2 z-40 shadow-[0_-10px_30px_rgba(0,0,0,0.5)]">
-  <button onclick="B.addQuestion('MCQ')" class="btn btn-ghost flex-1 justify-center !bg-indigo-600/20 !text-indigo-400 !border-indigo-600/30">
-    <i class="fas fa-plus"></i> New Q
-  </button>
-  <button onclick="B.scheduleSave()" class="btn btn-ghost flex-1 justify-center">
-    <i class="fas fa-save"></i> Save
-  </button>
-  <button onclick="B.openPublish()" class="btn btn-amber flex-[1.5] justify-center">
-    <i class="fab fa-github"></i> Publish
-  </button>
 </div>
 
-<div id="gh-overlay" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-[65] hidden" onclick="B.toggleGhSidebar(false)"></div>
-<aside id="gh-sidebar" class="fixed top-0 left-0 w-[320px] h-full bg-[#0a0f1d] border-r border-[#1e2740] z-[70] flex flex-col transition-transform duration-300" style="transform: translateX(-100%);">
-  <div class="p-4 border-b border-[#1e2740] flex justify-between items-center bg-[#0B1020]">
-    <h2 class="font-extrabold text-sm"><i class="fab fa-github text-indigo-400 mr-1"></i> GitHub Explorer</h2>
-    <button onclick="B.toggleGhSidebar(false)" class="w-8 h-8 rounded-lg bg-[#1e2740] hover:bg-[#2a3a5e] flex items-center justify-center"><i class="fas fa-times"></i></button>
-  </div>
-  <div class="p-3 border-b border-[#1e2740] space-y-2 bg-[#080d18]">
-    <input type="text" id="gh-user" class="field !text-xs" placeholder="Username" onchange="localStorage.setItem('gh_owner', this.value)">
-    <input type="text" id="gh-repo" class="field !text-xs" placeholder="Repository" onchange="localStorage.setItem('gh_repo', this.value)">
-    <input type="password" id="gh-token" class="field !text-xs" placeholder="Token (ghp_...)" onchange="localStorage.setItem('gh_token', this.value)">
-    <button onclick="B.loadGitHubTree()" class="btn btn-indigo w-full justify-center"><i class="fas fa-sync-alt"></i> Load</button>
-  </div>
-  <div class="p-3 border-b border-[#1e2740] grid grid-cols-2 gap-2">
-    <button onclick="B.createNewFolder()" class="btn btn-ghost !bg-emerald-600/20 !text-emerald-400 !border-emerald-600/30 justify-center"><i class="fas fa-folder-plus"></i> Folder</button>
-    <button onclick="B.createNewFile()" class="btn btn-ghost !bg-sky-600/20 !text-sky-400 !border-sky-600/30 justify-center"><i class="fas fa-file-circle-plus"></i> File</button>
-  </div>
-  <div class="flex-grow overflow-y-auto p-3 space-y-1 text-sm text-gray-300" id="gh-tree-container">
-    <div class="text-center text-xs text-gray-500 mt-4">Enter credentials and click Load.</div>
-  </div>
-</aside>
-
-<div id="import-modal" class="modal-shell hidden">
-  <div class="modal-card">
-    <div class="flex items-center justify-between px-5 py-3.5 border-b border-[#1e2740] bg-[#0c1222]">
-      <h2 class="font-bold text-sm"><i class="fas fa-file-import text-indigo-400 mr-2"></i>Import Questions</h2>
-      <button onclick="B.closeModal('import-modal')" class="w-8 h-8 rounded-lg bg-[#16203a]"><i class="fas fa-times"></i></button>
-    </div>
-    <div class="p-5 space-y-4">
-      <div class="grid grid-cols-2 gap-2">
-        <button onclick="document.getElementById('md-file-input').click()" class="btn btn-indigo justify-center !py-3"><i class="fas fa-file-alt"></i> Markdown (.md)</button>
-        <button onclick="document.getElementById('js-file-input').click()" class="btn btn-ghost justify-center !py-3"><i class="fab fa-js"></i> JS Bank (.js)</button>
-      </div>
-      <input type="file" id="md-file-input" accept=".md,.txt" class="hidden" onchange="B.handleMdFileSelect(this)">
-      <input type="file" id="js-file-input" accept=".js,.txt" class="hidden" onchange="B.handleJsFileSelect(this)">
-
-      <div class="rounded-xl border-2 border-dashed border-[#2b3a5e] bg-[#0a1020] p-5 text-center cursor-pointer hover:border-indigo-500 transition-colors" onclick="document.getElementById('md-file-input').click()">
-        <i class="fas fa-cloud-arrow-up text-2xl text-indigo-400"></i>
-        <p class="mt-2 text-sm font-semibold text-slate-200">Tap to choose a file from storage</p>
-      </div>
-
-      <div id="import-preview" class="hidden rounded-xl border border-[#26314f] bg-[#0a1020] p-4">
-        <div id="import-summary" class="text-sm font-semibold text-slate-200 mb-2"></div>
-        <div id="import-warnings" class="text-[11.5px] text-amber-400 space-y-1 mb-3"></div>
-        <div class="flex items-center gap-2">
-            <select id="import-target-subtopic" class="field"></select>
-            <button onclick="B.applyImport()" class="btn btn-amber whitespace-nowrap"><i class="fas fa-check"></i> Apply</button>
-        </div>
-      </div>
-      <p id="import-status" class="text-[11.5px] text-slate-400"></p>
-    </div>
-  </div>
+<div id="gh">
+ <div class="mh"><span><i class="fab fa-github"></i> GitHub Explorer</span><button class="ic" onclick="B.gh(false)"><i class="fas fa-times"></i></button></div>
+ <div style="padding:12px;display:grid;gap:8px;border-bottom:1px solid var(--bd)">
+  <input id="gh-user" class="field" placeholder="Username" onchange="localStorage.setItem('gh_owner',this.value)">
+  <input id="gh-repo" class="field" placeholder="Repository" onchange="localStorage.setItem('gh_repo',this.value)">
+  <input id="gh-token" type="password" class="field" placeholder="Token (ghp_...)" onchange="localStorage.setItem('gh_token',this.value)">
+  <button class="btn pr" style="justify-content:center" onclick="B.loadTree()"><i class="fas fa-sync-alt"></i>Load</button>
+  <div class="two"><button class="btn" onclick="B.newFolder()"><i class="fas fa-folder-plus"></i>Folder</button><button class="btn" onclick="B.newFile()"><i class="fas fa-file-circle-plus"></i>File</button></div>
+ </div>
+ <div id="tree" style="flex:1;overflow:auto;padding:10px"><div class="empty">Enter credentials and click Load.</div></div>
 </div>
 
-<div id="publish-modal" class="modal-shell hidden">
-  <div class="modal-card !max-w-lg">
-    <div class="flex items-center justify-between px-5 py-3.5 border-b border-[#1e2740] bg-[#0c1222]">
-      <h2 class="font-bold text-sm"><i class="fab fa-github text-indigo-400 mr-2"></i>Publish to GitHub</h2>
-      <button onclick="B.closeModal('publish-modal')" class="w-8 h-8 rounded-lg bg-[#16203a]"><i class="fas fa-times"></i></button>
-    </div>
-    <div class="p-5 space-y-3">
-      <div class="grid sm:grid-cols-2 gap-3">
-        <div><label class="lbl">Owner</label><input id="pub-owner" class="field"></div>
-        <div><label class="lbl">Repository</label><input id="pub-repo" class="field"></div>
-      </div>
-      <div><label class="lbl">Token</label><input id="pub-token" type="password" class="field"></div>
-      <div><label class="lbl">Target File Path</label><input id="pub-filename" class="field font-mono"></div>
-      <button id="pub-submit" onclick="B.submitPublish()" class="btn btn-amber w-full justify-center !py-3 mt-2"><i class="fas fa-cloud-arrow-up"></i> Publish</button>
-      <p id="pub-status" class="text-[11.5px] text-slate-400"></p>
-      <div id="pub-error" class="hidden rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-300 text-[11.5px] p-2.5"></div>
-    </div>
+<div id="io" class="modal"><div class="mc">
+ <div class="mh"><span><i class="fas fa-file-import"></i> Import / Export</span><button class="ic" onclick="B.close('io')"><i class="fas fa-times"></i></button></div>
+ <div class="mb">
+  <span class="lbl" style="margin:0">Import</span>
+  <div class="two">
+   <button class="btn" onclick="document.getElementById('f-md').click()"><i class="fas fa-file-alt"></i>Markdown (.md)</button>
+   <button class="btn" onclick="document.getElementById('f-js').click()"><i class="fab fa-js"></i>JS Bank (.js)</button>
   </div>
-</div>
+  <input type="file" id="f-md" accept=".md,.txt" hidden onchange="B.readFile(this)">
+  <input type="file" id="f-js" accept=".js,.txt" hidden onchange="B.readFile(this)">
+  <textarea id="paste" rows="6" class="field" style="font-family:monospace;font-size:12px" placeholder="…or paste Markdown / JS bank code here&#10;&#10;Type: MCQ&#10;SubTopic: Fluids&#10;Question: What is pressure?&#10;A) 10 Pa&#10;B) 20 Pa&#10;Answer: A"></textarea>
+  <div style="display:flex;gap:8px"><button class="btn pr" style="flex:1;justify-content:center" onclick="B.parsePaste()"><i class="fas fa-magnifying-glass"></i>Parse &amp; Preview</button><button class="btn" onclick="B.clearPaste()">Clear</button></div>
+  <div id="ipv" class="card" style="display:none;margin:0"><div id="isum"></div><button class="btn wr" style="width:100%;justify-content:center;margin-top:10px" onclick="B.applyImport()"><i class="fas fa-check"></i>Confirm Import</button></div>
+  <span class="lbl" style="margin:0">Export</span>
+  <div class="two"><button class="btn" onclick="B.copyExport()"><i class="fas fa-copy"></i>Copy JS code</button><button class="btn" onclick="B.downloadExport()"><i class="fas fa-download"></i>Download .js</button></div>
+ </div>
+</div></div>
 
-<div id="toast-layer" class="fixed top-20 right-4 z-[90] flex flex-col gap-2 items-end pointer-events-none"></div>
-<!-- Paste Modal -->
-<div id="paste-modal" class="modal-shell hidden">
-  <div class="modal-card">
-    <div class="flex items-center justify-between px-5 py-3.5 border-b border-[#1e2740] bg-[#0c1222]">
-      <h2 class="font-bold text-sm"><i class="fas fa-paste text-amber-400 mr-2"></i>Paste Questions</h2>
-      <button onclick="B.closeModal('paste-modal')" class="w-8 h-8 rounded-lg bg-[#16203a]"><i class="fas fa-times"></i></button>
-    </div>
-    <div class="p-5 space-y-4">
-      <div>
-        <label class="lbl">Paste Markdown or JS Code</label>
-        <textarea id="paste-input" rows="10" class="field font-mono !text-[11.5px]" placeholder="Paste your Markdown questions or JavaScript bank code here...&#10;&#10;Example Markdown:&#10;Type: MCQ&#10;SubTopic: Fluid&#10;Question: What is the pressure?&#10;A) 10 Pa&#10;B) 20 Pa&#10;Answer: A"></textarea>
-      </div>
-      <div class="flex items-center gap-2">
-        <button onclick="B.parsePastedText()" class="btn btn-indigo flex-1 justify-center !py-3"><i class="fas fa-magnifying-glass"></i> Parse & Preview</button>
-        <button onclick="document.getElementById('paste-input').value=''; document.getElementById('paste-preview').classList.add('hidden');" class="btn btn-ghost"><i class="fas fa-eraser"></i> Clear</button>
-      </div>
+<div id="pub" class="modal"><div class="mc" style="max-width:480px">
+ <div class="mh"><span><i class="fab fa-github"></i> Publish to GitHub</span><button class="ic" onclick="B.close('pub')"><i class="fas fa-times"></i></button></div>
+ <div class="mb">
+  <div class="two"><div><label class="lbl">Owner</label><input id="p-o" class="field"></div><div><label class="lbl">Repository</label><input id="p-r" class="field"></div></div>
+  <div><label class="lbl">Token</label><input id="p-t" type="password" class="field"></div>
+  <div><label class="lbl">Target file path</label><input id="p-f" class="field" style="font-family:monospace"></div>
+  <button id="p-go" class="btn wr" style="justify-content:center;padding:11px" onclick="B.submitPublish()"><i class="fas fa-cloud-arrow-up"></i>Publish</button>
+ </div>
+</div></div>
+<div id="toasts"></div>
 
-      <!-- Preview Area (Hidden by default) -->
-      <div id="paste-preview" class="hidden rounded-xl border border-[#26314f] bg-[#0a1020] p-4">
-        <div id="paste-summary" class="text-sm font-semibold text-slate-200 mb-2"></div>
-        <div class="flex items-center gap-2 mt-3">
-            <button onclick="B.applyPastedImport()" class="btn btn-amber w-full justify-center !py-2"><i class="fas fa-check"></i> Confirm Import</button>
-        </div>
-      </div>
-      <p id="paste-status" class="text-[11.5px] text-slate-400"></p>
-    </div>
-  </div>
-</div>
-
-  
 <script>
-(function () {
-  'use strict';
-  var KEY = 'cbt_bank_builder_v3';
-  var uid = function (p) { return (p || 'id') + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); };
-  var esc = function (s) { return String(s === undefined || s === null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); };
-  var clone = function (o) { return JSON.parse(JSON.stringify(o)); };
+(function(){
+'use strict';
+var KEY='cbt_bank_builder_v3',D={bankName:'Untitled Bank',subjects:[]},S={s:null,t:null,st:null,q:null},view='list',search='',
+    US=[],RS=[],timer,lastPush=0,pending=null,path='',tree=null;
+var $=function(i){return document.getElementById(i)};
+var uid=function(p){return p+'_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)};
+var esc=function(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;')};
+var mathTxt=function(t){return esc(t)};
+var nSt=function(n){return{id:uid('st'),name:n||'General'}};
+var nQ=function(type,st){return{id:uid('q'),type:type||'MCQ',subTopicId:st||'general',question:'',options:['','','',''],correct:type==='MCQ'||!type?'A':'',explanation:'',maxMarks:10}};
+var nT=function(n){return{id:uid('t'),name:n||'New Topic',subTopics:[nSt('General')],questions:[]}};
+var nS=function(n){return{id:uid('s'),name:n||'New Subject',duration:30,topics:[nT('General')]}};
+var subj=function(){return D.subjects.find(function(s){return s.id===S.s})};
+var top=function(){var s=subj();return s&&s.topics.find(function(t){return t.id===S.t})};
+var ordered=function(t){var ix=function(q){var i=t.subTopics.findIndex(function(x){return x.id===q.subTopicId});return i<0?999:i};
+  return t.questions.map(function(q,i){return{q:q,i:i}}).sort(function(a,b){return ix(a.q)-ix(b.q)||a.i-b.i}).map(function(x){return x.q})};
+var stName=function(t,id){var s=t.subTopics.find(function(x){return x.id===id});return s?s.name:'General'};
+var ok=function(q){if(!q.question.trim())return false;
+  if(q.type==='MCQ'){var i='ABCD'.indexOf(q.correct);return q.options.filter(Boolean).length>=2&&i>=0&&!!q.options[i]}
+  if(q.type==='Fill')return !!String(q.correct).trim();return true};
+function view_list(){var t=top();if(!t)return[];var o=ordered(t),n=o.map(function(q,i){return{q:q,n:i+1}});
+  if(S.st)n=n.filter(function(x){return x.q.subTopicId===S.st});
+  if(search){var k=search.toLowerCase();n=n.filter(function(x){return (x.q.question+' '+x.q.options.join(' ')+' '+x.q.explanation).toLowerCase().indexOf(k)>=0})}
+  return n}
+var cur=function(){var t=top();return t&&t.questions.find(function(q){return q.id===S.q})};
 
-  var appData = { bankName: 'Untitled Bank', subjects: [] };
-  var selected = { subjectId: null, topicId: null, subTopicId: null, questionId: null };
-  var activeTab = 'structure';
-  var undoStack = [], redoStack = [];
-  var saveTimer = null;
-  var pendingImport = null;
-  var currentLoadedPath = '';
-  var exportCode = '';
-  var ghTreeData = null;
-
-  function b64DecodeUnicode(str) {
-      return decodeURIComponent(atob(str).split('').map(function(c) {
-          return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
-      }).join(''));
-  }
-
-  function newSubTopic(name) { return { id: uid('st'), name: name || 'General' }; }
-  function newQuestion(type, subTopicId) {
-    return { id: uid('q'), type: type || 'MCQ', subTopicId: subTopicId || 'general', question: '', options: ['', '', '', ''], correct: type === 'MCQ' ? 'A' : '', explanation: '', maxMarks: 10 };
-  }
-  function newTopic(name) {
-    var st = newSubTopic('General');
-    return { id: uid('t'), name: name || 'New Topic', subTopics: [st], questions: [] };
-  }
-  function newSubject(name) {
-    var t = newTopic('General');
-    return { id: uid('s'), name: name || 'New Subject', duration: 30, topics: [t] };
-  }
-
-  function getSubject(id) { return appData.subjects.find(s => s.id === id); }
-  function getTopic(sid, tid) { var s = getSubject(sid); return s ? s.topics.find(t => t.id === tid) : null; }
-  function getQuestion(sid, tid, qid) { var t = getTopic(sid, tid); return t ? t.questions.find(q => q.id === qid) : null; }
-  function currentSubject() { return getSubject(selected.subjectId); }
-  function currentTopic() { return getTopic(selected.subjectId, selected.topicId); }
-  function currentQuestion() { return getQuestion(selected.subjectId, selected.topicId, selected.questionId); }
-
-  var B = {
-    start: function () {
-      try {
-        var raw = localStorage.getItem(KEY);
-        if (raw) {
-          var parsed = JSON.parse(raw);
-          if (parsed && Array.isArray(parsed.subjects)) appData = parsed;
-        }
-      } catch (e) { console.warn(e); }
-
-      if (appData.subjects.length) {
-        var s = appData.subjects[0];
-        selected.subjectId = s.id;
-        if (s.topics[0]) selected.topicId = s.topics[0].id;
-        if (s.topics[0] && s.topics[0].subTopics[0]) selected.subTopicId = s.topics[0].subTopics[0].id;
-      } else {
-          B.addSubject();
-      }
-      
-      B.renderAll();
-      if (localStorage.getItem('gh_owner')) document.getElementById('gh-user').value = localStorage.getItem('gh_owner');
-      if (localStorage.getItem('gh_repo')) document.getElementById('gh-repo').value = localStorage.getItem('gh_repo');
-      if (localStorage.getItem('gh_token')) document.getElementById('gh-token').value = localStorage.getItem('gh_token');
-    },
-
-    scheduleSave: function () {
-      var pill = document.getElementById('saved-pill');
-      if (pill) { pill.textContent = 'Saving…'; pill.className = 'chip bg-amber-500/15 text-amber-400'; }
-      clearTimeout(saveTimer);
-      saveTimer = setTimeout(function () {
-        try { localStorage.setItem(KEY, JSON.stringify(appData)); } catch (e) { console.warn(e); }
-        var p = document.getElementById('saved-pill');
-        if (p) { p.textContent = 'Saved'; p.className = 'chip bg-emerald-500/15 text-emerald-400'; }
-      }, 500);
-    },
-
-    pushUndoState: function () {
-      undoStack.push(JSON.stringify(appData));
-      if (undoStack.length > 30) undoStack.shift();
-      redoStack = [];
-      B.scheduleSave();
-    },
-    undo: function () {
-      if (!undoStack.length) return B.toast('Nothing to undo', 'info');
-      redoStack.push(JSON.stringify(appData));
-      appData = JSON.parse(undoStack.pop());
-      B.renderAll(); B.scheduleSave(); B.toast('Undo applied', 'info');
-    },
-
-    toast: function (msg, type) {
-      var layer = document.getElementById('toast-layer');
-      var el = document.createElement('div');
-      var color = type === 'error' ? 'bg-rose-600' : (type === 'success' ? 'bg-emerald-600' : 'bg-indigo-600');
-      el.className = 'pointer-events-auto text-white text-xs font-bold px-4 py-2.5 rounded-lg shadow-2xl mb-2 ' + color;
-      el.textContent = msg;
-      layer.appendChild(el);
-      setTimeout(() => { el.remove(); }, 3000);
-    },
-
-    openModal: function (id) { document.getElementById(id).classList.remove('hidden'); },
-    closeModal: function (id) { document.getElementById(id).classList.add('hidden'); },
-    toggleGhSidebar: function (force) {
-      var sb = document.getElementById('gh-sidebar');
-      var ov = document.getElementById('gh-overlay');
-      var open = typeof force === 'boolean' ? force : sb.style.transform === 'translateX(0px)';
-      if (open) { sb.style.transform = 'translateX(0)'; ov.classList.remove('hidden'); }
-      else { sb.style.transform = 'translateX(-100%)'; ov.classList.add('hidden'); }
-    },
-
-    switchTab: function (tab) {
-      activeTab = tab;
-      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-      document.getElementById('tab-' + tab).classList.add('active');
-      document.querySelectorAll('.pane').forEach(p => p.classList.remove('active'));
-      document.getElementById('pane-' + tab).classList.add('active');
-      if (tab === 'preview') B.renderPreview();
-    },
-
-    renderAll: function () {
-      B.renderStructure();
-      B.renderContent();
-      if (activeTab === 'preview') B.renderPreview();
-      B.scheduleSave();
-    },
-
-    /* ------------- STRUCTURE RENDERER ------------- */
-    renderStructure: function () {
-  var container = document.getElementById('structure-content');
-  var html = '<div class="max-w-3xl mx-auto space-y-4">';
-  
-  appData.subjects.forEach(s => {
-    html += `<div class="panel rounded-xl p-4 mb-3 ${selected.subjectId === s.id ? 'border-indigo-500/50' : ''}">`;
-    html += `<div class="flex justify-between items-center mb-3">
-        <div class="flex-grow mr-2">
-            <label class="text-[10px] text-slate-500 font-bold uppercase tracking-wider mb-1 block">Subject Name</label>
-            <input class="font-extrabold text-sm bg-[#101830] border border-[#26314f] rounded px-3 py-2 w-full focus:border-indigo-500 outline-none" value="${esc(s.name)}" onchange="B.updateSubjectName('${s.id}', this.value)">
-        </div>
-        <button onclick="B.deleteSubject('${s.id}')" class="btn btn-danger !px-2 !py-1 mt-5"><i class="fas fa-trash"></i></button>
-    </div>`;
-    
-    s.topics.forEach(t => {
-        html += `<div class="ml-2 pl-3 border-l border-[#1e2740] mb-3">
-            <div class="flex justify-between items-center mb-2">
-                <button onclick="B.selectTopic('${s.id}','${t.id}')" class="text-sm font-bold ${selected.topicId === t.id ? 'text-amber-400' : 'text-slate-300'} hover:text-white text-left flex-grow">
-                    <i class="fas fa-folder mr-2 text-amber-500/70"></i> ${esc(t.name)}
-                </button>
-                <button onclick="B.renameTopic('${s.id}','${t.id}')" class="text-sky-400 text-xs px-2" title="Rename Topic"><i class="fas fa-pen"></i></button>
-                <button onclick="B.deleteTopic('${s.id}','${t.id}')" class="text-rose-500 text-xs px-2" title="Delete Topic"><i class="fas fa-times"></i></button>
-            </div>`;
-            
-            html += `<div class="flex flex-wrap gap-1.5 ml-4">`;
-            t.subTopics.forEach(st => {
-                var count = t.questions.filter(q => q.subTopicId === st.id).length;
-                html += `<div class="chip ${selected.subTopicId === st.id ? 'active' : 'inactive'} group flex items-center" onclick="B.selectSubTopic('${s.id}','${t.id}','${st.id}')">
-                    <span>${esc(st.name)} <span class="opacity-50 text-[9px] ml-1">${count}</span></span>
-                    <button onclick="event.stopPropagation(); B.renameSubTopic('${s.id}','${t.id}','${st.id}')" class="ml-2 text-sky-300 hover:text-white" title="Rename Sub-Topic"><i class="fas fa-pen text-[9px]"></i></button>
-                    <button onclick="event.stopPropagation(); B.deleteSubTopic('${s.id}','${t.id}','${st.id}')" class="ml-1 text-rose-400 hover:text-white" title="Delete Sub-Topic"><i class="fas fa-times-circle text-[9px]"></i></button>
-                </div>`;
-            });
-            html += `<button onclick="B.addSubTopic('${s.id}','${t.id}')" class="chip inactive text-indigo-400 border-indigo-500/30"><i class="fas fa-plus"></i> Sub</button></div>`;
-        html += `</div>`;
-    });
-    
-    html += `<div class="mt-3 flex gap-2">
-        <button onclick="B.addTopic('${s.id}')" class="btn btn-ghost !text-xs !py-1.5"><i class="fas fa-folder-plus"></i> Topic</button>
-    </div></div>`;
+var B={
+start:function(){
+  try{var r=localStorage.getItem(KEY);if(r){var p=JSON.parse(r);if(p&&Array.isArray(p.subjects))D=p}}catch(e){}
+  if(!D.subjects.length)D.subjects.push(nS('New Subject'));
+  var s=D.subjects[0];S.s=s.id;S.t=s.topics[0]&&s.topics[0].id;
+  ['user:owner','repo:repo','token:token'].forEach(function(x){var a=x.split(':'),v=localStorage.getItem('gh_'+a[1]);if(v)$('gh-'+a[0]).value=v});
+  B.render();
+  document.addEventListener('keydown',function(e){
+    var m=e.ctrlKey||e.metaKey;
+    if(m&&e.key==='z'&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName)){e.preventDefault();B.undo()}
+    if(m&&e.key==='y'){e.preventDefault();B.redo()}
+    if(e.altKey&&e.key==='ArrowRight'){e.preventDefault();B.step(1)}
+    if(e.altKey&&e.key==='ArrowLeft'){e.preventDefault();B.step(-1)}
+    if(m&&e.key==='Enter'){e.preventDefault();B.addQ(true)}
+    if(e.key==='Escape'){document.querySelectorAll('.modal.open').forEach(function(x){x.classList.remove('open')});B.gh(false)}
   });
-  
-  html += `<button onclick="B.addSubject()" class="btn btn-indigo w-full justify-center !py-3"><i class="fas fa-plus"></i> New Subject</button>`;
-  html += '</div>';
-  container.innerHTML = html;
 },
+save:function(){var p=$('pill');p.textContent='Saving…';p.style.color='var(--wr)';clearTimeout(timer);
+  timer=setTimeout(function(){try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}p.textContent='Saved';p.style.color='var(--ok)'},400)},
+push:function(co){var n=Date.now();if(co&&n-lastPush<1200){B.save();return}lastPush=n;US.push(JSON.stringify(D));if(US.length>50)US.shift();RS=[];B.save()},
+undo:function(){if(!US.length)return B.toast('Nothing to undo');RS.push(JSON.stringify(D));D=JSON.parse(US.pop());B.fix();B.render();B.save()},
+redo:function(){if(!RS.length)return B.toast('Nothing to redo');US.push(JSON.stringify(D));D=JSON.parse(RS.pop());B.fix();B.render();B.save()},
+fix:function(){if(!subj()){var s=D.subjects[0];S.s=s&&s.id}var s2=subj();if(s2&&!top())S.t=s2.topics[0]&&s2.topics[0].id;if(!cur())S.q=null},
+toast:function(m,t){var e=document.createElement('div');e.className='toast '+(t||'');e.textContent=m;$('toasts').appendChild(e);setTimeout(function(){e.remove()},2800)},
+modal:function(i){$(i).classList.add('open')},close:function(i){$(i).classList.remove('open')},
+gh:function(o){$('gh').classList.toggle('open',o)},
+side:function(){$('side').classList.toggle('open')},
 
-    /* ------------- CONTENT RENDERER ------------- */
-    renderContent: function () {
-      var container = document.getElementById('content-body');
-      var header = document.getElementById('content-header');
-      
-      var s = currentSubject(), t = currentTopic();
-      if (!s || !t) {
-          header.innerHTML = '';
-          container.innerHTML = '<div class="text-center text-slate-500 py-10">Select a Topic from the Structure tab to start editing.</div>';
-          return;
+/* ---------- rendering ---------- */
+render:function(){B.renderSide();B.renderMain();B.save()},
+renderSide:function(){
+  var h='<div class="cap" style="margin-top:2px">Subjects &amp; topics</div>';
+  D.subjects.forEach(function(s){
+    var open=s.id===S.s;
+    h+='<div class="sub lv1 '+(open&&!S.t?'on':'')+'" onclick="B.pick(\''+s.id+'\')"><i class="fas fa-chevron-right" style="font-size:9px;transition:.2s;transform:rotate('+(open?90:0)+'deg)"></i> '+esc(s.name)
+      +'<span class="n"></span><button class="ic" title="Rename" onclick="event.stopPropagation();B.ren(\'s\',\''+s.id+'\')"><i class="fas fa-pen"></i></button><button class="ic" title="Delete" onclick="event.stopPropagation();B.del(\'s\',\''+s.id+'\')"><i class="fas fa-trash"></i></button></div>';
+    if(!open)return;
+    s.topics.forEach(function(t){
+      var on=t.id===S.t;
+      h+='<div class="sub lv2 '+(on?'on':'')+'" onclick="B.pick(\''+s.id+'\',\''+t.id+'\')"><i class="fas fa-folder" style="color:var(--wr)"></i> '+esc(t.name)+'<span class="n">'+t.questions.length+'</span>'
+        +'<button class="ic" onclick="event.stopPropagation();B.ren(\'t\',\''+t.id+'\')"><i class="fas fa-pen"></i></button><button class="ic" onclick="event.stopPropagation();B.del(\'t\',\''+t.id+'\')"><i class="fas fa-trash"></i></button></div>';
+      if(on){
+        t.subTopics.forEach(function(st){var c=t.questions.filter(function(q){return q.subTopicId===st.id}).length;
+          h+='<div class="sub lv3 '+(S.st===st.id?'on':'')+'" onclick="B.pickSt(\''+st.id+'\')"><i class="fas fa-tag" style="font-size:10px"></i> '+esc(st.name)+'<span class="n">'+c+'</span>'
+          +'<button class="ic" onclick="event.stopPropagation();B.ren(\'st\',\''+st.id+'\')"><i class="fas fa-pen"></i></button><button class="ic" onclick="event.stopPropagation();B.del(\'st\',\''+st.id+'\')"><i class="fas fa-trash"></i></button></div>'});
+        h+='<div class="sub lv3" style="color:var(--ac)" onclick="B.addSt()"><i class="fas fa-plus" style="font-size:10px"></i> New sub-topic</div>';
       }
-
-      header.innerHTML = `
-        <div class="flex items-center justify-between mb-2">
-            <h2 class="font-extrabold text-lg text-white">${esc(t.name)}</h2>
-            <button onclick="B.openModal('import-modal')" class="btn btn-ghost !py-1.5 !text-xs"><i class="fas fa-file-import"></i> Import</button>
-        </div>
-        <div class="flex gap-2 overflow-x-auto pb-2">
-            <button onclick="B.selectSubTopic('${s.id}','${t.id}', null)" class="chip ${!selected.subTopicId ? 'active' : 'inactive'}">All (${t.questions.length})</button>
-            ${t.subTopics.map(st => {
-                var count = t.questions.filter(q => q.subTopicId === st.id).length;
-                return `<button onclick="B.selectSubTopic('${s.id}','${t.id}','${st.id}')" class="chip ${selected.subTopicId === st.id ? 'active' : 'inactive'}">${esc(st.name)} (${count})</button>`;
-            }).join('')}
-        </div>
-      `;
-
-      var filteredQs = t.questions;
-      if (selected.subTopicId) {
-          filteredQs = filteredQs.filter(q => q.subTopicId === selected.subTopicId);
-      }
-
-      if (selected.questionId && currentQuestion()) {
-          container.innerHTML = B.questionEditorHTML();
-          B.typeset();
-          return;
-      }
-
-      var qHtml = filteredQs.map((q, i) => {
-          var stName = t.subTopics.find(st => st.id === q.subTopicId)?.name || 'General';
-          return `<div class="qcard p-3.5 mb-2 cursor-pointer hover:border-indigo-500/50 transition-colors" onclick="B.selectQuestion('${s.id}','${t.id}','${q.id}')">
-            <div class="flex items-center gap-2 mb-1.5">
-                <span class="chip bg-indigo-500/15 text-indigo-300">${esc(q.type)}</span>
-                <span class="chip bg-[#131c31] text-slate-400">${esc(stName)}</span>
-            </div>
-            <p class="text-sm text-slate-200 line-clamp-2">${esc(q.question || '(untitled)')}</p>
-          </div>`;
-      }).join('');
-
-      container.innerHTML = qHtml || '<div class="text-center text-slate-500 py-10">No questions in this view. Tap "New Q" to add one.</div>';
-    },
-
-    questionEditorHTML: function () {
-  var s = currentSubject(), t = currentTopic(), q = currentQuestion();
-  var typeBtn = (type, icon) => `<button onclick="B.changeType('${type}')" class="btn ${q.type === type ? 'btn-indigo' : 'btn-ghost'} !py-1.5 flex-1 justify-center"><i class="${icon}"></i>${type}</button>`;
-  
-  var stOptions = t.subTopics.map(st => `<option value="${st.id}" ${q.subTopicId === st.id ? 'selected' : ''}>${esc(st.name)}</option>`).join('');
-
-  return `<div class="max-w-3xl mx-auto space-y-4">
-    <div class="flex justify-between items-center">
-        <button onclick="B.selectQuestion(null,null,null)" class="btn btn-ghost !py-1.5 !px-2"><i class="fas fa-arrow-left"></i> Back to List</button>
-        <button onclick="B.deleteQuestion()" class="btn btn-danger !py-1.5 !px-2"><i class="fas fa-trash"></i></button>
-    </div>
-    
-    <div class="panel rounded-xl p-4">
-        <div class="flex gap-2 mb-4">${typeBtn('MCQ','fas fa-list-check')} ${typeBtn('Fill','fas fa-keyboard')} ${typeBtn('Theory','fas fa-pen-nib')}</div>
-        
-        <label class="lbl">Question Text</label>
-        <textarea rows="4" class="field mb-2" oninput="B.updateQField('question', this.value)" placeholder="Type the question...">${esc(q.question)}</textarea>
-        <div class="rounded-lg bg-[#080d18] border border-[#1e2740] p-2.5 text-[12.5px] text-slate-300 mb-4">
-            <div class="lbl !mb-1 !text-[9.5px]">LaTeX live preview</div>
-            <div class="fmt" id="question-preview">${q.question ? B.renderMathText(q.question) : '<span class="text-slate-500 italic">Preview appears here…</span>'}</div>
-        </div>
-
-        <div class="mb-4">
-            <label class="lbl">Sub-Topic</label>
-            <select class="field" onchange="B.updateQField('subTopicId', this.value)">${stOptions}</select>
-        </div>
-
-                <div class="p-3 bg-[#080d18] rounded-lg border border-[#1e2740]">
-            <h3 class="text-xs font-bold text-slate-400 uppercase mb-3">Answer Configuration</h3>
-            <div id="answer-config-container">${B.answerConfigHTML(q)}</div>
-        </div>
-    </div>
-
-    <div class="panel rounded-xl p-4">
-        <label class="lbl">Explanation / Model Answer</label>
-        <textarea rows="4" class="field mb-2" oninput="B.updateQField('explanation', this.value)" placeholder="Explain the reasoning...">${esc(q.explanation)}</textarea>
-        <div class="rounded-lg bg-[#080d18] border border-[#1e2740] p-2.5 text-[12.5px] text-slate-300">
-            <div class="lbl !mb-1 !text-[9.5px]">Preview</div>
-            <div class="fmt" id="explanation-preview">${q.explanation ? B.renderMathText(q.explanation) : '<span class="text-slate-500 italic">Explanation preview appears here…</span>'}</div>
-        </div>
-    </div>
-  </div>`;
-},
-
-    answerConfigHTML: function (q) {
-    if (q.type === 'MCQ') {
-        return ['A','B','C','D'].map((l, i) => `
-            <div class="mb-3">
-                <div class="flex items-center gap-2">
-                    <input type="radio" name="correct" value="${l}" ${q.correct === l ? 'checked' : ''} onchange="B.updateQField('correct', this.value)" class="accent-amber-500">
-                    <span class="text-xs font-bold ${q.correct === l ? 'text-amber-400' : 'text-slate-500'} w-4">${l}</span>
-                    <input class="field" value="${esc(q.options[i] || '')}" oninput="B.updateOption(${i}, this.value)" placeholder="Option ${l}">
-                </div>
-                <div class="ml-10 mt-1 rounded-md bg-[#05080f] border border-[#1a2339] px-2.5 py-1.5 text-[12px] text-slate-300">
-                    <div class="fmt" id="option-preview-${i}">${q.options[i] ? B.renderMathText(q.options[i]) : '<span class="text-slate-600 italic text-[11px]">Option preview…</span>'}</div>
-                </div>
-            </div>
-        `).join('');
-    } else if (q.type === 'Fill') {
-        return `<label class="lbl">Exact Answer</label>
-            <input class="field mb-2" value="${esc(q.correct)}" oninput="B.updateQField('correct', this.value)" placeholder="e.g. 42">
-            <div class="rounded-lg bg-[#080d18] border border-[#1e2740] p-2.5 text-[12.5px] text-slate-300">
-                <div class="lbl !mb-1 !text-[9.5px]">Preview</div>
-                <div class="fmt" id="fill-preview">${q.correct ? B.renderMathText(q.correct) : '<span class="text-slate-500 italic">Answer preview appears here…</span>'}</div>
-            </div>`;
-    } else {
-        return `<label class="lbl">Max Marks</label><input type="number" class="field !w-24" value="${q.maxMarks || 10}" oninput="B.updateQField('maxMarks', this.value)">`;
-    }
-},
-    updateQField: function (field, value) {
-    var q = currentQuestion(); if (!q) return;
-    B.pushUndoState();
-    q[field] = value;
-    B.scheduleSave();
-    
-    if (field === 'question') {
-        var el = document.getElementById('question-preview');
-        if (el) el.innerHTML = value ? B.renderMathText(value) : '<span class="text-slate-500 italic">Preview appears here…</span>';
-        B.typeset();
-    } else if (field === 'explanation') {
-        var el = document.getElementById('explanation-preview');
-        if (el) el.innerHTML = value ? B.renderMathText(value) : '<span class="text-slate-500 italic">Explanation preview appears here…</span>';
-        B.typeset();
-    } else if (field === 'correct' && q.type === 'Fill') {
-        var el = document.getElementById('fill-preview');
-        if (el) el.innerHTML = value ? B.renderMathText(value) : '<span class="text-slate-500 italic">Answer preview appears here…</span>';
-        B.typeset();
-    } else if (field === 'correct' && q.type === 'MCQ') {
-        // Re-render answer config to update the highlighted correct letter and radio state
-        var cfg = document.getElementById('answer-config-container');
-        if (cfg) cfg.innerHTML = B.answerConfigHTML(q);
-        B.typeset();
-    }
-},
-updateOption: function (i, val) {
-    var q = currentQuestion(); if (!q) return;
-    B.pushUndoState();
-    q.options[i] = val;
-    B.scheduleSave();
-    var el = document.getElementById('option-preview-' + i);
-    if (el) el.innerHTML = val ? B.renderMathText(val) : '<span class="text-slate-600 italic text-[11px]">Option preview…</span>';
-    B.typeset();
-},
-    
-    updateOption: function (i, val) {
-        var q = currentQuestion(); if (!q) return;
-        B.pushUndoState();
-        q.options[i] = val;
-        B.scheduleSave();
-    },
-    changeType: function(type) {
-        var q = currentQuestion(); if (!q) return;
-        B.pushUndoState();
-        q.type = type;
-        if (type === 'MCQ' && !['A','B','C','D'].includes(q.correct)) q.correct = 'A';
-        B.renderContent();
-    },
-    selectQuestion: function (sid, tid, qid) {
-        if (sid) selected.subjectId = sid;
-        if (tid) selected.topicId = tid;
-        selected.questionId = qid;
-        B.renderContent();
-    },
-    selectTopic: function (sid, tid) {
-        selected.subjectId = sid; selected.topicId = tid; selected.subTopicId = null; selected.questionId = null;
-        B.renderStructure(); B.renderContent();
-    },
-    selectSubTopic: function (sid, tid, stid) {
-        selected.subjectId = sid; selected.topicId = tid; selected.subTopicId = stid; selected.questionId = null;
-        B.renderStructure(); B.renderContent();
-    },
-
-    renderMathText: function (t) { return esc(t).replace(/\n/g, '<br>'); },
-    typeset: function () {
-        if (window.MathJax) MathJax.typesetPromise([document.getElementById('workspace')]).catch(()=>{});
-    },
-
-    /* ------------- CRUD OPERATIONS ------------- */
-    addSubject: function() {
-        B.pushUndoState();
-        var s = newSubject('New Subject');
-        appData.subjects.push(s);
-        selected.subjectId = s.id;
-        selected.topicId = s.topics[0].id;
-        selected.subTopicId = s.topics[0].subTopics[0].id;
-        B.renderAll();
-    },
-    addTopic: function(sid) {
-        B.pushUndoState();
-        var s = getSubject(sid); if (!s) return;
-        var t = newTopic('New Topic');
-        s.topics.push(t);
-        B.selectTopic(sid, t.id);
-    },
-    addSubTopic: function(sid, tid) {
-        var name = prompt("Enter Sub-Topic Name:");
-        if (!name) return;
-        B.pushUndoState();
-        var t = getTopic(sid, tid); if (!t) return;
-        t.subTopics.push(newSubTopic(name));
-        B.renderAll();
-    },
-    deleteSubTopic: function(sid, tid, stid) {
-        if (!confirm('Delete this sub-topic?')) return;
-        B.pushUndoState();
-        var t = getTopic(sid, tid);
-        t.subTopics = t.subTopics.filter(st => st.id !== stid);
-        if (selected.subTopicId === stid) selected.subTopicId = null;
-        B.renderAll();
-    },
-    addQuestion: function(type) {
-        var s = currentSubject(), t = currentTopic();
-        if (!s || !t) return B.toast('Select a topic first.', 'error');
-        B.pushUndoState();
-        var stId = selected.subTopicId || t.subTopics[0]?.id || 'general';
-        var q = newQuestion(type, stId);
-        t.questions.push(q);
-        selected.questionId = q.id;
-        B.switchTab('content');
-        B.renderContent();
-    },
-    deleteQuestion: function() {
-        var t = currentTopic(), q = currentQuestion();
-        if (!q || !confirm('Delete this question?')) return;
-        B.pushUndoState();
-        t.questions = t.questions.filter(x => x.id !== q.id);
-        selected.questionId = null;
-        B.renderContent();
-    },
-    updateSubjectName: function(sid, val) {
-        var s = getSubject(sid); if (s) { s.name = val; B.scheduleSave(); }
-    },
-    deleteSubject: function(sid) {
-        if (!confirm('Delete entire subject?')) return;
-        B.pushUndoState();
-        appData.subjects = appData.subjects.filter(s => s.id !== sid);
-        selected = { subjectId: null, topicId: null, subTopicId: null, questionId: null };
-        B.renderAll();
-    },
-    deleteTopic: function(sid, tid) {
-        if (!confirm('Delete entire topic?')) return;
-        B.pushUndoState();
-        var s = getSubject(sid);
-        s.topics = s.topics.filter(t => t.id !== tid);
-        selected.topicId = null; selected.subTopicId = null;
-        B.renderAll();
-    },
-
-    renameTopic: function(sid, tid) {
-    var t = getTopic(sid, tid);
-    if (!t) return;
-    var newName = prompt("Enter new Topic name:", t.name);
-    if (newName && newName.trim() !== "" && newName !== t.name) {
-        B.pushUndoState();
-        t.name = newName.trim();
-        B.renderAll();
-    }
-},
-renameSubTopic: function(sid, tid, stid) {
-    var t = getTopic(sid, tid);
-    if (!t) return;
-    var st = t.subTopics.find(x => x.id === stid);
-    if (!st) return;
-    var newName = prompt("Enter new Sub-Topic name:", st.name);
-    if (newName && newName.trim() !== "" && newName !== st.name) {
-        B.pushUndoState();
-        st.name = newName.trim();
-        B.renderAll();
-    }
-},
-
-    /* ------------- IMPORT & PARSING ------------- */
-    handleMdFileSelect: function(input) {
-        var file = input.files[0]; if (!file) return;
-        var reader = new FileReader();
-        reader.onload = function(e) {
-            var text = e.target.result;
-            var parsed = B.parseMarkdownToCBT(text);
-            B.showImportPreview(parsed);
-        };
-        reader.readAsText(file);
-    },
-    handleJsFileSelect: function(input) {
-    var file = input.files[0]; if (!file) return;
-    var reader = new FileReader();
-    reader.onload = function(e) {
-        try {
-            var banks = new Function('var window = {CBT_SUBJECT_BANKS: []};\n' + e.target.result + '\nreturn window.CBT_SUBJECT_BANKS;')();
-            var parsed = [];
-            if (Array.isArray(banks)) {
-                banks.forEach(str => {
-                    var p = B.parseDSL(str);
-                    // FIXED: Map subject and topic names to the question objects
-                    p.subjects.forEach(s => {
-                        s.topics.forEach(t => {
-                            t.questions.forEach(q => {
-                                q._importSubjName = s.name;
-                                q._importTopicName = t.name;
-                                parsed.push(q);
-                            });
-                        });
-                    });
-                });
-            }
-            B.showImportPreview(parsed);
-        } catch(err) { B.toast('Invalid JS file', 'error'); }
-    };
-    reader.readAsText(file);
-},
-
-    parseMarkdownToCBT: function(raw) {
-        var blocks = raw.split(/\n\s*---\s*\n/);
-        var questions = [];
-        blocks.forEach(block => {
-            var lines = block.split('\n').map(l => l.trim()).filter(l => l);
-            if (lines.length === 0) return;
-            var q = newQuestion('MCQ');
-            q.question = '';
-            q.subTopicName = null; 
-            var inOptions = false, inExpl = false;
-            
-            lines.forEach(line => {
-                if (/^Type:\s*/i.test(line)) {
-                    var t = line.replace(/^Type:\s*/i, '').trim().toUpperCase();
-                    q.type = t.includes('THEORY') ? 'Theory' : (t.includes('FILL') ? 'Fill' : 'MCQ');
-                    return;
-                }
-                if (/^(SubTopic|Sub-Topic|Subtopic):\s*/i.test(line)) {
-                    q.subTopicName = line.replace(/^(SubTopic|Sub-Topic|Subtopic):\s*/i, '').trim();
-                    return;
-                }
-                var optMatch = line.match(/^([A-Da-d])[\.\)]\s*(.+)$/);
-                if (optMatch) {
-                    inOptions = true;
-                    q.options['ABCD'.indexOf(optMatch[1].toUpperCase())] = optMatch[2].trim();
-                    return;
-                }
-                if (/^(Answer|Ans):\s*/i.test(line)) {
-                    var ans = line.replace(/^(Answer|Ans):\s*/i, '').trim();
-                    q.correct = q.type === 'MCQ' ? ans.charAt(0).toUpperCase() : ans;
-                    return;
-                }
-                if (/^Explanation:\s*/i.test(line)) {
-                    q.explanation = line.replace(/^Explanation:\s*/i, '').trim();
-                    inExpl = true;
-                    return;
-                }
-                if (inExpl) { q.explanation = q.explanation ? q.explanation + '\n' + line : line; return; }
-                if (!inOptions && !q.question) q.question = line;
-                else if (!inOptions && q.question && !q.explanation) q.question += ' ' + line;
-            });
-            if (q.question) questions.push(q);
-        });
-        return questions;
-    },
-
-    parseDSL: function(text) {
-        var subjects = [];
-        var subject = null, topic = null, q = null;
-        var mode = '', pendingBlank = false;                 // '' | 'q' | 'e'  (multi-line question / explanation)
-        var lines = String(text || '').split(/\r?\n/);
-        lines.forEach(line => {
-            line = line.trim();
-            if (!line) { if (mode === 'e' && q && q.explanation) pendingBlank = true; return; }
-            if (/^Subject\s*:/i.test(line)) { mode = ''; subject = { name: line.replace(/^Subject\s*:/i, ''), topics: [] }; subjects.push(subject); }
-            else if (/^Topic\s*:/i.test(line) && subject) { mode = ''; topic = { name: line.replace(/^Topic\s*:/i, ''), questions: [] }; subject.topics.push(topic); }
-            else if (/^Type\s*:/i.test(line) && topic) {
-                mode = '';
-                var type = line.replace(/^Type\s*:/i, '').trim();
-                q = { type: type, options: ['','','',''], correct: '', explanation: '', subTopicName: null };
-                topic.questions.push(q);
-            }
-            else if (/^SubTopic\s*:/i.test(line) && q) {
-                mode = ''; q.subTopicName = line.replace(/^SubTopic\s*:/i, '').trim();
-            }
-            else if (/^Q\d+\s*:/i.test(line) && q) { q.question = line.replace(/^Q\d+\s*:\s*/i, ''); mode = 'q'; }
-            else if (/^Option\s*:/i.test(line) && q) {
-                mode = '';
-                var m = line.match(/^Option\s*:\s*([A-D])\s*:\s*(.+)$/i);
-                if (m) q.options['ABCD'.indexOf(m[1].toUpperCase())] = m[2];
-            }
-            else if (/^Answer\s*:/i.test(line) && q) { mode = ''; q.correct = line.replace(/^Answer\s*:/i, '').trim(); }
-            else if (/^Explanation\s*:/i.test(line) && q) { q.explanation = line.replace(/^Explanation\s*:/i, '').trim(); mode = 'e'; pendingBlank = false; }
-            else if (q && mode) {
-                var cont = line.replace(/^\u200B/, '');
-                if (mode === 'e') { q.explanation = q.explanation ? q.explanation + (pendingBlank ? '\n\n' : '\n') + cont : cont; pendingBlank = false; }
-                else q.question = q.question ? q.question + '\n' + cont : cont;
-            }
-        });
-        return { subjects: subjects };
-    },
-
-showImportPreview: function(questions) {
-    pendingImport = questions;
-    document.getElementById('import-preview').classList.remove('hidden');
-    
-    // Count unique subjects and topics found in the file
-    var subjs = [...new Set(questions.map(q => q._importSubjName || 'Unknown'))];
-    var tops = [...new Set(questions.map(q => q._importTopicName || 'Unknown'))];
-    
-    document.getElementById('import-summary').innerHTML = `
-        <i class="fas fa-check-circle text-emerald-400"></i> Found <strong>${questions.length}</strong> questions.<br>
-        <span class="text-xs text-slate-400 mt-1 block">Subjects: ${subjs.join(', ')}<br>Topics: ${tops.join(', ')}</span>
-    `;
-    
-    // Hide the sub-topic dropdown since we are auto-detecting the hierarchy
-    document.getElementById('import-target-subtopic').classList.add('hidden');
-    
-    B.openModal('import-modal');
-},
-
-    applyImport: function() {
-    if (!pendingImport || pendingImport.length === 0) return;
-
-    B.pushUndoState();
-    var importedCount = 0;
-    
-    pendingImport.forEach(q => {
-        q.id = uid('q');
-        
-        // 1. Find or Create the Subject
-        var sName = q._importSubjName || 'Imported Subject';
-        var subject = appData.subjects.find(s => s.name.toLowerCase() === sName.toLowerCase());
-        if (!subject) {
-            subject = newSubject(sName);
-            appData.subjects.push(subject);
-        }
-
-        // 2. Find or Create the Topic within the Subject
-        var tName = q._importTopicName || 'General';
-        var topic = subject.topics.find(t => t.name.toLowerCase() === tName.toLowerCase());
-        if (!topic) {
-            topic = newTopic(tName);
-            subject.topics.push(topic);
-        }
-
-        // 3. Find or Create the Sub-Topic
-        var stName = q.subTopicName || 'General';
-        var subTopic = topic.subTopics.find(st => st.name.toLowerCase() === stName.toLowerCase());
-        if (!subTopic) {
-            subTopic = newSubTopic(stName);
-            topic.subTopics.push(subTopic);
-        }
-
-        q.subTopicId = subTopic.id;
-        delete q._importSubjName;
-        delete q._importTopicName;
-        delete q.subTopicName;
-        
-        topic.questions.push(q);
-        importedCount++;
     });
-    
-    B.closeModal('import-modal');
-    B.renderAll();
-    B.toast(`Imported ${importedCount} questions successfully!`, 'success');
-    pendingImport = null;
-},
+    h+='<div class="sub lv2" style="color:var(--ac)" onclick="B.addTopic()"><i class="fas fa-folder-plus"></i> New topic</div>';
+  });
+  h+='<button class="btn" style="width:100%;justify-content:center;margin-top:12px" onclick="B.addSubject()"><i class="fas fa-plus"></i>New subject</button>';
+  $('side').innerHTML=h},
+renderMain:function(){
+  var t=top(),s=subj();
+  if(!t){$('head').innerHTML='';$('body').innerHTML='<div class="empty">Pick or create a topic in the sidebar.</div>';return}
+  var all=ordered(t).length;
+  var h='<div class="bar"><h2>'+esc(s.name)+' <span style="color:var(--mu);font-weight:400">›</span> '+esc(t.name)+'</h2><span class="tag">'+all+' questions</span><span class="sp"></span>'
+   +'<input class="field" style="width:170px;padding:6px 10px" placeholder="Search…" value="'+esc(search)+'" oninput="B.srch(this.value)">'
+   +'<div class="seg">'+[['list','fa-pen','Edit'],['grid','fa-table-cells','Overview'],['prev','fa-eye','Preview']].map(function(v){return'<button class="'+(view===v[0]?'on':'')+'" onclick="B.view(\''+v[0]+'\')"><i class="fas '+v[2-1]+'"></i> '+v[2]+'</button>'}).join('')+'</div>'
+   +'<button class="btn pr hm" onclick="B.addQ()"><i class="fas fa-plus"></i>New question</button></div>';
+  h+='<div class="chips"><button class="chip '+(!S.st?'on':'')+'" onclick="B.pickSt(null)">All ('+all+')</button>'
+   +t.subTopics.map(function(st){var c=t.questions.filter(function(q){return q.subTopicId===st.id}).length;return'<button class="chip '+(S.st===st.id?'on':'')+'" onclick="B.pickSt(\''+st.id+'\')">'+esc(st.name)+' ('+c+')</button>'}).join('')
+   +'<button class="chip" style="color:var(--ac)" onclick="B.addSt()">+ Sub-topic</button></div>';
+  $('head').innerHTML=h;
+  var b=$('body');
+  if(view==='list'){b.innerHTML='<div class="split '+(S.q?'ed':'')+'"><div id="qlist"></div><div id="ed"></div></div>';B.renderList();B.renderEd()}
+  else if(view==='grid')b.innerHTML=B.gridHTML();
+  else b.innerHTML=B.prevHTML();
+  B.ts()},
+srch:function(v){search=v;if(view==='list')B.renderList();else{var p=document.activeElement;B.renderMain();var i=document.querySelector('.bar input');if(i){i.focus();i.setSelectionRange(v.length,v.length)}}},
+groups:function(){var t=top(),L=view_list(),g=[];t.subTopics.forEach(function(st){var it=L.filter(function(x){return x.q.subTopicId===st.id});if(it.length||(!S.st&&!search))g.push({st:st,it:it})});
+  var orph=L.filter(function(x){return !t.subTopics.some(function(s){return s.id===x.q.subTopicId})});if(orph.length)g.push({st:{id:'general',name:'Uncategorised'},it:orph});return g},
+renderList:function(){var t=top(),h='';
+  B.groups().forEach(function(g){
+    h+='<div class="grp"><i class="fas fa-tag"></i><b>'+esc(g.st.name)+'</b> '+g.it.length+'<span class="sp"></span><button class="btn sm" onclick="B.addQ(false,\''+g.st.id+'\')"><i class="fas fa-plus"></i> Add</button></div>';
+    g.it.forEach(function(x){h+='<div class="qi '+(x.q.id===S.q?'on':'')+'" onclick="B.open(\''+x.q.id+'\')"><span class="num">'+x.n+'</span><div class="qt">'+esc(x.q.question||'(empty question)')+'</div><span class="tag">'+x.q.type+'</span><span class="dot '+(ok(x.q)?'':'bad')+'" title="'+(ok(x.q)?'Complete':'Incomplete')+'"></span></div>'});
+    if(!g.it.length)h+='<button class="addrow" onclick="B.addQ(false,\''+g.st.id+'\')">+ Add the first question here</button>'});
+  $('qlist').innerHTML=h||'<div class="empty">No questions match.<br><br><button class="btn pr" onclick="B.addQ()">Add a question</button></div>'},
+renderEd:function(){var q=cur(),t=top(),e=$('ed');
+  if(!q){e.innerHTML='<div class="empty"><i class="fas fa-arrow-left" style="font-size:24px"></i><p>Select a question to edit, or add a new one.</p></div>';return}
+  var L=view_list(),idx=L.findIndex(function(x){return x.q.id===q.id});
+  var nav='<div class="nav"><button class="btn sm mob" onclick="B.back()"><i class="fas fa-list"></i></button>'+L.map(function(x){return'<button class="nb '+(x.q.id===q.id?'on':'')+' '+(ok(x.q)?'':'bad')+'" onclick="B.open(\''+x.q.id+'\')">'+x.n+'</button>'}).join('')+'</div>';
+  var ty=['MCQ','Fill','Theory'].map(function(x){return'<button class="btn '+(q.type===x?'pr':'')+'" style="flex:1;justify-content:center" onclick="B.setType(\''+x+'\')">'+x+'</button>'}).join('');
+  var sto=t.subTopics.map(function(st){return'<option value="'+st.id+'" '+(q.subTopicId===st.id?'selected':'')+'>'+esc(st.name)+'</option>'}).join('');
+  e.innerHTML=nav
+   +'<div class="card"><div style="display:flex;gap:8px;margin-bottom:12px;align-items:center"><div style="display:flex;gap:6px;flex:1">'+ty+'</div></div>'
+   +'<label class="lbl">Question</label><textarea class="field" rows="4" oninput="B.f(\'question\',this.value)" placeholder="Type the question… (LaTeX with $…$)">'+esc(q.question)+'</textarea><div class="pv" id="pv-q">'+mathTxt(q.question)+'</div>'
+   +'<div style="margin-top:12px"><label class="lbl">Sub-topic (category)</label><select class="field" onchange="B.f(\'subTopicId\',this.value,1)">'+sto+'</select></div></div>'
+   +'<div class="card"><label class="lbl">Answer</label><div id="ans">'+B.ansHTML(q)+'</div></div>'
+   +'<div class="card"><label class="lbl">Explanation / model answer</label><textarea class="field" rows="3" oninput="B.f(\'explanation\',this.value)" placeholder="Explain the reasoning…">'+esc(q.explanation)+'</textarea><div class="pv" id="pv-e">'+mathTxt(q.explanation)+'</div></div>'
+   +'<div style="display:flex;gap:8px;flex-wrap:wrap;position:sticky;bottom:0;padding:8px 0;background:var(--bg)"><button class="btn" onclick="B.step(-1)" '+(idx<=0?'disabled':'')+'><i class="fas fa-chevron-left"></i>Prev</button><button class="btn" onclick="B.step(1)" '+(idx>=L.length-1?'disabled':'')+'>Next<i class="fas fa-chevron-right"></i></button><span class="sp"></span>'
+   +'<button class="btn" onclick="B.dup()"><i class="fas fa-clone"></i>Duplicate</button><button class="btn dg" onclick="B.delQ()"><i class="fas fa-trash"></i></button><button class="btn pr" onclick="B.addQ(true)" title="Ctrl+Enter"><i class="fas fa-plus"></i>Save &amp; add next</button></div>';
+  B.ts()},
+ansHTML:function(q){
+  if(q.type==='MCQ')return['A','B','C','D'].map(function(l,i){return'<div class="opt '+(q.correct===l?'ok':'')+'"><input type="radio" name="c" '+(q.correct===l?'checked':'')+' onchange="B.f(\'correct\',\''+l+'\',2)" title="Mark correct"><span class="l">'+l+'</span><div style="flex:1"><input class="field" value="'+esc(q.options[i]||'')+'" placeholder="Option '+l+'" oninput="B.opt('+i+',this.value)"><div class="pv" id="pv-o'+i+'" style="margin-top:3px;padding:4px 8px">'+mathTxt(q.options[i])+'</div></div></div>'}).join('')+'<div style="font-size:12px;color:var(--mu)">Select the radio button beside the correct option.</div>';
+  if(q.type==='Fill')return'<input class="field" value="'+esc(q.correct)+'" oninput="B.f(\'correct\',this.value)" placeholder="Exact answer, e.g. 42"><div class="pv" id="pv-c">'+mathTxt(q.correct)+'</div>';
+  return'<label class="lbl">Max marks</label><input type="number" class="field" style="width:100px" value="'+(q.maxMarks||10)+'" oninput="B.f(\'maxMarks\',this.value)">'},
+gridHTML:function(){var h='<div class="grid">';var g=B.groups();
+  g.forEach(function(x){h+='<div class="sec">'+esc(x.st.name)+' · '+x.it.length+'</div>';x.it.forEach(function(i){h+='<div class="gcard" onclick="B.view(\'list\');B.open(\''+i.q.id+'\')"><div style="display:flex;gap:6px;align-items:center"><span class="num">'+i.n+'</span><span class="tag">'+i.q.type+'</span><span class="sp"></span>'+(i.q.type==='MCQ'?'<span class="tag" style="color:var(--ok)">'+esc(i.q.correct)+'</span>':'')+'<span class="dot '+(ok(i.q)?'':'bad')+'" style="margin:0"></span></div><div class="qt">'+esc(i.q.question||'(empty question)')+'</div></div>'});
+    h+='<button class="addrow" style="min-height:60px" onclick="B.view(\'list\');B.addQ(false,\''+x.st.id+'\')">+ Add to '+esc(x.st.name)+'</button>'});
+  return h+(g.length?'':'<div class="empty" style="grid-column:1/-1">No questions yet.</div>')+'</div>'},
+prevHTML:function(){var h='<div style="max-width:780px;margin:0 auto;padding:14px">';
+  B.groups().forEach(function(g){if(!g.it.length)return;h+='<div class="grp"><b>'+esc(g.st.name)+'</b></div>';
+    g.it.forEach(function(x){var q=x.q;h+='<div class="card"><div style="display:flex;gap:6px;margin-bottom:6px"><b>Q'+x.n+'.</b><span class="tag">'+q.type+'</span></div><div style="white-space:pre-wrap;margin-bottom:8px">'+mathTxt(q.question)+'</div>'
+      +(q.type==='MCQ'?q.options.map(function(o,i){return o?'<div style="margin:3px 0;'+(q.correct==='ABCD'[i]?'color:var(--ok);font-weight:700':'')+'"><b>'+'ABCD'[i]+')</b> '+mathTxt(o)+'</div>':''}).join(''):'')
+      +'<div class="pv" style="color:var(--ok)"><b>Answer:</b> '+(q.type==='Theory'?'(open response · '+(q.maxMarks||10)+' marks)':mathTxt(q.correct))+'</div>'+(q.explanation?'<div class="pv">'+mathTxt(q.explanation)+'</div>':'')+'</div>'})});
+  return h+'</div>'},
+ts:function(){if(window.MathJax&&MathJax.typesetPromise)MathJax.typesetPromise([$('body')]).catch(function(){})},
 
-            parsePastedText: function() {
-    var text = document.getElementById('paste-input').value.trim();
-    if (!text) return B.toast('Please paste some text first.', 'error');
-    
-    var parsed = [];
-    try {
-        // Check if it's JavaScript code
-        if (text.includes('CBT_SUBJECT_BANKS')) {
-            var banks = new Function('var window = {CBT_SUBJECT_BANKS: []};\n' + text + '\nreturn window.CBT_SUBJECT_BANKS;')();
-            if (Array.isArray(banks)) {
-                banks.forEach(str => {
-                    var p = B.parseDSL(str);
-                    p.subjects.forEach(s => {
-                        s.topics.forEach(t => {
-                            t.questions.forEach(q => {
-                                q._importSubjName = s.name;
-                                q._importTopicName = t.name;
-                                parsed.push(q);
-                            });
-                        });
-                    });
-                });
-            }
-        } else {
-            // Treat as Markdown
-            parsed = B.parseMarkdownToCBT(text);
-        }
-    } catch (e) {
-        return B.toast('Failed to parse: ' + e.message, 'error');
-    }
+/* ---------- navigation ---------- */
+pick:function(sid,tid){var s=D.subjects.find(function(x){return x.id===sid});S.s=sid;S.t=tid||(s.topics[0]&&s.topics[0].id);S.st=null;S.q=null;B.render()},
+pickSt:function(id){S.st=id;S.q=null;B.render()},
+view:function(v){view=v;B.renderMain()},
+open:function(id){S.q=id;if(view!=='list')view='list';B.renderMain()},
+back:function(){S.q=null;B.renderMain()},
+step:function(d){var L=view_list();if(!L.length)return;var i=L.findIndex(function(x){return x.q.id===S.q});var n=L[Math.max(0,Math.min(L.length-1,i+d))];if(n){S.q=n.q.id;B.renderMain()}},
 
-    if (parsed.length === 0) {
-        return B.toast('No questions could be parsed from the text.', 'error');
-    }
+/* ---------- editing ---------- */
+f:function(k,v,full){var q=cur();if(!q)return;B.push(true);q[k]=v;B.save();
+  if(k==='question'){$('pv-q').innerHTML=mathTxt(v)}
+  else if(k==='explanation'){$('pv-e').innerHTML=mathTxt(v)}
+  else if(k==='correct'&&q.type==='Fill'){$('pv-c').innerHTML=mathTxt(v)}
+  if(k==='correct'&&q.type==='MCQ'){B.renderEd()}
+  if(full===1){B.render();return}
+  B.renderList();B.renderSideCounts();B.ts()},
+renderSideCounts:function(){},
+opt:function(i,v){var q=cur();if(!q)return;B.push(true);q.options[i]=v;B.save();$('pv-o'+i).innerHTML=mathTxt(v);B.renderList();B.ts()},
+setType:function(ty){var q=cur();if(!q)return;B.push();q.type=ty;if(ty==='MCQ'&&'ABCD'.indexOf(q.correct)<0)q.correct='A';if(ty!=='MCQ'&&'ABCD'.indexOf(q.correct)>=0&&q.correct.length===1)q.correct='';B.renderMain();B.save()},
+addQ:function(next,stId){var t=top();if(!t)return B.toast('Select a topic first','error');
+  var p=next&&cur();B.push();var st=stId||(p&&p.subTopicId)||S.st||(t.subTopics[0]&&t.subTopics[0].id)||'general';
+  var q=nQ(p?p.type:'MCQ',st);t.questions.push(q);S.q=q.id;if(view!=='list')view='list';B.render();
+  setTimeout(function(){var a=document.querySelector('#ed textarea');if(a)a.focus()},50)},
+dup:function(){var t=top(),q=cur();if(!q)return;B.push();var c=JSON.parse(JSON.stringify(q));c.id=uid('q');t.questions.push(c);S.q=c.id;B.render();B.toast('Duplicated','success')},
+delQ:function(){var t=top(),q=cur();if(!q||!confirm('Delete this question?'))return;B.push();var L=view_list(),i=L.findIndex(function(x){return x.q.id===q.id});
+  t.questions=t.questions.filter(function(x){return x.id!==q.id});var L2=view_list();S.q=L2.length?L2[Math.min(i,L2.length-1)].q.id:null;B.render()},
+addSubject:function(){var n=prompt('Subject name:','New Subject');if(!n)return;B.push();var s=nS(n.trim());D.subjects.push(s);S.s=s.id;S.t=s.topics[0].id;S.st=null;S.q=null;B.render()},
+addTopic:function(){var s=subj();if(!s)return;var n=prompt('Topic name:','New Topic');if(!n)return;B.push();var t=nT(n.trim());s.topics.push(t);S.t=t.id;S.st=null;S.q=null;B.render()},
+addSt:function(){var t=top();if(!t)return;var n=prompt('Sub-topic name:');if(!n||!n.trim())return;B.push();var st=nSt(n.trim());t.subTopics.push(st);S.st=st.id;B.render()},
+ren:function(k,id){var o=k==='s'?D.subjects.find(function(x){return x.id===id}):k==='t'?subj().topics.find(function(x){return x.id===id}):top().subTopics.find(function(x){return x.id===id});
+  var n=prompt('New name:',o.name);if(n&&n.trim()&&n!==o.name){B.push();o.name=n.trim();B.render()}},
+del:function(k,id){var m={s:'Delete this entire subject and its questions?',t:'Delete this topic and its questions?',st:'Delete this sub-topic? Its questions are kept as "Uncategorised".'};if(!confirm(m[k]))return;B.push();
+  if(k==='s'){D.subjects=D.subjects.filter(function(x){return x.id!==id});if(!D.subjects.length)D.subjects.push(nS('New Subject'));S.s=D.subjects[0].id;S.t=D.subjects[0].topics[0]&&D.subjects[0].topics[0].id}
+  else if(k==='t'){var s=subj();s.topics=s.topics.filter(function(x){return x.id!==id});if(!s.topics.length)s.topics.push(nT('General'));S.t=s.topics[0].id}
+  else{var t=top();t.subTopics=t.subTopics.filter(function(x){return x.id!==id});t.questions.forEach(function(q){if(q.subTopicId===id)q.subTopicId='general'})}
+  S.st=null;S.q=null;B.render()},
 
-    pendingImport = parsed;
-    document.getElementById('paste-preview').classList.remove('hidden');
-    
-    var subjs = [...new Set(parsed.map(q => q._importSubjName || 'Markdown Import'))];
-    var tops = [...new Set(parsed.map(q => q._importTopicName || 'General'))];
-    
-    document.getElementById('paste-summary').innerHTML = `
-        <i class="fas fa-check-circle text-emerald-400"></i> Found <strong>${parsed.length}</strong> questions.<br>
-        <span class="text-xs text-slate-400 mt-1 block">Subjects: ${subjs.join(', ')}<br>Topics: ${tops.join(', ')}</span>
-    `;
-    document.getElementById('paste-status').textContent = 'Ready to import. Click "Confirm Import" to apply.';
-},
+/* ---------- import / parse ---------- */
+parseMd:function(raw){var out=[];raw.split(/\n\s*---\s*\n/).forEach(function(bl){var lines=bl.split('\n').map(function(l){return l.trim()}).filter(Boolean);if(!lines.length)return;
+  var q=nQ('MCQ');q.subTopicName=null;var inO=false,inE=false;
+  lines.forEach(function(l){var m;
+   if(/^Type:\s*/i.test(l)){var t=l.replace(/^Type:\s*/i,'').toUpperCase();q.type=t.indexOf('THEORY')>=0?'Theory':t.indexOf('FILL')>=0?'Fill':'MCQ';return}
+   if(/^(SubTopic|Sub-Topic|Subtopic):\s*/i.test(l)){q.subTopicName=l.replace(/^(SubTopic|Sub-Topic|Subtopic):\s*/i,'').trim();return}
+   if(/^Question:\s*/i.test(l)){q.question=l.replace(/^Question:\s*/i,'');return}
+   if((m=l.match(/^([A-Da-d])[\.\)]\s*(.+)$/))){inO=true;q.options['ABCD'.indexOf(m[1].toUpperCase())]=m[2].trim();return}
+   if(/^(Answer|Ans):\s*/i.test(l)){var a=l.replace(/^(Answer|Ans):\s*/i,'').trim();q.correct=q.type==='MCQ'?a.charAt(0).toUpperCase():a;return}
+   if(/^Explanation:\s*/i.test(l)){q.explanation=l.replace(/^Explanation:\s*/i,'').trim();inE=true;return}
+   if(inE){q.explanation+=(q.explanation?'\n':'')+l;return}
+   if(!inO)q.question=q.question?q.question+' '+l:l});
+  if(q.question){q._s=subj().name;q._t=top().name;out.push(q)}});return out},
+parseDSL:function(text){var subs=[],s=null,t=null,q=null,mode='',pb=false;
+  String(text||'').split(/\r?\n/).forEach(function(line){line=line.trim();if(!line){if(mode==='e'&&q&&q.explanation)pb=true;return}
+   if(/^Subject\s*:/i.test(line)){mode='';s={name:line.replace(/^Subject\s*:/i,'').trim(),topics:[]};subs.push(s)}
+   else if(/^Topic\s*:/i.test(line)&&s){mode='';t={name:line.replace(/^Topic\s*:/i,'').trim(),questions:[]};s.topics.push(t)}
+   else if(/^SubTopic\s*:/i.test(line)&&t){mode='';B._st=line.replace(/^SubTopic\s*:/i,'').trim()}
+   else if(/^Type\s*:/i.test(line)&&t){mode='';q={id:'',type:line.replace(/^Type\s*:/i,'').trim(),question:'',options:['','','',''],correct:'',explanation:'',maxMarks:10,subTopicName:B._st||null};B._st=null;t.questions.push(q)}
+   else if(/^Q\d+\s*:/i.test(line)&&q){q.question=line.replace(/^Q\d+\s*:\s*/i,'');mode='q'}
+   else if(/^Option\s*:/i.test(line)&&q){mode='';var m=line.match(/^Option\s*:\s*([A-D])\s*:\s*(.+)$/i);if(m)q.options['ABCD'.indexOf(m[1].toUpperCase())]=m[2]}
+   else if(/^Answer\s*:/i.test(line)&&q){mode='';q.correct=line.replace(/^Answer\s*:/i,'').trim()}
+   else if(/^Explanation\s*:/i.test(line)&&q){q.explanation=line.replace(/^Explanation\s*:/i,'').trim();mode='e';pb=false}
+   else if(q&&mode){var c=line.replace(/^\u200B/,'');if(mode==='e'){q.explanation=q.explanation?q.explanation+(pb?'\n\n':'\n')+c:c;pb=false}else q.question=q.question?q.question+'\n'+c:c}});
+  return subs},
+fromJS:function(code){var banks=new Function('var window={CBT_SUBJECT_BANKS:[]};\n'+code+'\nreturn window.CBT_SUBJECT_BANKS;')(),out=[];
+  if(Array.isArray(banks))banks.forEach(function(str){B.parseDSL(str).forEach(function(s){s.topics.forEach(function(t){t.questions.forEach(function(q){q._s=s.name;q._t=t.name;out.push(q)})})})});return out},
+readFile:function(inp){var f=inp.files[0];if(!f)return;var r=new FileReader();r.onload=function(e){var txt=e.target.result;$('paste').value=txt;B.parsePaste();inp.value=''};r.readAsText(f)},
+parsePaste:function(){var tx=$('paste').value.trim();if(!tx)return B.toast('Paste or choose a file first','error');var p=[];
+  try{p=tx.indexOf('CBT_SUBJECT_BANKS')>=0?B.fromJS(tx):B.parseMd(tx)}catch(e){return B.toast('Could not parse: '+e.message,'error')}
+  B.showImport(p)},
+showImport:function(p){if(!p.length)return B.toast('No questions found','error');pending=p;
+  var u=function(k){return Array.from(new Set(p.map(function(q){return q[k]||'?'})))};var sts=Array.from(new Set(p.map(function(q){return q.subTopicName||'General'})));
+  $('ipv').style.display='block';$('isum').innerHTML='<b style="color:var(--ok)">'+p.length+' questions found</b><div style="font-size:12px;color:var(--mu);margin-top:4px">Subjects: '+esc(u('_s').join(', '))+'<br>Topics: '+esc(u('_t').join(', '))+'<br>Sub-topics: '+esc(sts.join(', '))+'</div>';B.modal('io')},
+clearPaste:function(){$('paste').value='';$('ipv').style.display='none';pending=null},
+applyImport:function(){if(!pending||!pending.length)return;B.push();var n=0;
+  pending.forEach(function(q){q.id=uid('q');var sN=q._s||'Imported Subject',s=D.subjects.find(function(x){return x.name.toLowerCase()===sN.toLowerCase()});if(!s){s=nS(sN);D.subjects.push(s)}
+   var tN=q._t||'General',t=s.topics.find(function(x){return x.name.toLowerCase()===tN.toLowerCase()});if(!t){t=nT(tN);s.topics.push(t)}
+   var stN=q.subTopicName||'General',st=t.subTopics.find(function(x){return x.name.toLowerCase()===stN.toLowerCase()});if(!st){st=nSt(stN);t.subTopics.push(st)}
+   q.subTopicId=st.id;if(!q.maxMarks)q.maxMarks=10;['_s','_t','subTopicName'].forEach(function(k){delete q[k]});t.questions.push(q);n++;S.s=s.id;S.t=t.id});
+  S.st=null;S.q=null;pending=null;B.clearPaste();B.close('io');B.render();B.toast('Imported '+n+' questions','success')},
 
-applyPastedImport: function() {
-    if (!pendingImport || pendingImport.length === 0) return;
-    
-    B.applyImport(); // Reuse the existing import logic!
-    
-    document.getElementById('paste-input').value = '';
-    document.getElementById('paste-preview').classList.add('hidden');
-    document.getElementById('paste-status').textContent = '';
-    B.closeModal('paste-modal');
-},
-    
-    /* ------------- GITHUB EXPLORER TREE ------------- */
-    loadGitHubTree: async function() {
-        var o = document.getElementById('gh-user').value.trim();
-        var r = document.getElementById('gh-repo').value.trim();
-        var t = document.getElementById('gh-token').value.trim();
-        if (!o || !r || !t) return B.toast('Credentials required', 'error');
-        
-        var c = document.getElementById('gh-tree-container');
-        c.innerHTML = '<div class="text-center text-xs text-gray-500 mt-4"><i class="fas fa-spinner fa-spin"></i> Loading...</div>';
-        
-        try {
-            const res = await fetch(`https://api.github.com/repos/${o}/${r}/git/trees/main?recursive=1`, {
-                headers: { 'Authorization': `token ${t}` }
-            });
-            if (!res.ok) throw new Error('Failed to load tree');
-            const data = await res.json();
-            
-            const root = {};
-            data.tree.forEach(item => {
-                if (!item.path.startsWith('question-banks/') || item.path === 'question-banks/') return;
-                
-                const parts = item.path.replace('question-banks/', '').split('/');
-                let current = root;
-                
-                parts.forEach((part, i) => {
-                    if (!current[part]) {
-                        current[part] = (i === parts.length - 1 && item.type === 'blob') ? 'FILE' : {};
-                    }
-                    if (current[part] !== 'FILE') {
-                        current = current[part];
-                    }
-                });
-            });
+/* ---------- export ---------- */
+slug:function(s){return String(s||'untitled').toLowerCase().replace(/[^a-z0-9]+/g,'-')},
+gen:function(){var bl=[],e=function(x){return String(x==null?'':x).replace(/\\/g,'\\\\').replace(/`/g,'\\`').replace(/\$\{/g,'\\${')};
+  D.subjects.forEach(function(s){var L=['Subject: '+s.name];s.topics.forEach(function(t){L.push('Topic: '+t.name);
+    ordered(t).forEach(function(q,i){L.push('SubTopic: '+stName(t,q.subTopicId));L.push('Type: '+q.type);L.push('Q'+String(i+1).padStart(3,'0')+': '+e(q.question));
+     if(q.type==='MCQ'){q.options.forEach(function(o,oi){if(o)L.push('Option: '+'ABCD'[oi]+': '+e(o))});L.push('Answer: '+q.correct)}else L.push('Answer: '+e(q.correct));
+     if(q.explanation)L.push('Explanation: '+e(q.explanation))})});bl.push(L.join('\n'))});
+  return 'window.CBT_SUBJECT_BANKS = window.CBT_SUBJECT_BANKS || [];\n\n'+bl.map(function(b){return'window.CBT_SUBJECT_BANKS.push(`'+b+'\n`);'}).join('\n\n')},
+copyExport:function(){navigator.clipboard.writeText(B.gen()).then(function(){B.toast('Copied to clipboard','success')},function(){B.toast('Copy failed','error')})},
+downloadExport:function(){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([B.gen()],{type:'text/javascript'}));var s=subj(),t=top();a.download=B.slug(s&&s.name)+'-'+B.slug(t&&t.name)+'.js';a.click();B.toast('Downloaded','success')},
 
-            ghTreeData = root;
-            B.renderGhTree(root, c, '');
-        } catch (err) { c.innerHTML = `<div class="text-red-400 text-xs mt-4">${err.message}</div>`; }
-    },
-
-    renderGhTree: function(tree, container, parentPath) {
-        if (parentPath === '') container.innerHTML = '';
-        
-        if (Object.keys(tree).length === 0 && parentPath === '') {
-            container.innerHTML = '<div class="text-center text-xs text-gray-500 mt-4">No files found.</div>';
-            return;
-        }
-
-        const folders = Object.keys(tree).filter(k => tree[k] !== 'FILE').sort();
-        const files = Object.keys(tree).filter(k => tree[k] === 'FILE').sort();
-
-        folders.forEach(folder => {
-            const fullPath = parentPath ? `${parentPath}/${folder}` : folder;
-            const details = document.createElement('details');
-            details.className = 'mb-1';
-            const summary = document.createElement('summary');
-            summary.className = 'flex items-center gap-2 px-2 py-1.5 rounded-lg cursor-pointer hover:bg-[#101830] transition-colors text-[13px] text-gray-300';
-            summary.innerHTML = `<i class="fas fa-chevron-right folder-icon text-[10px] text-gray-500 w-3"></i> <i class="fas fa-folder text-amber-500/70 w-4 text-center"></i> <span class="truncate">${folder}</span>`;
-            details.appendChild(summary);
-            const childContainer = document.createElement('div');
-            childContainer.className = 'tree-spine';
-            details.appendChild(childContainer);
-            B.renderGhTree(tree[folder], childContainer, fullPath);
-            container.appendChild(details);
-        });
-
-        files.forEach(file => {
-            const fullPath = parentPath ? `${parentPath}/${file}` : file;
-            if (file.endsWith('.js') && !file.includes('question-loader')) {
-                const btn = document.createElement('button');
-                btn.className = 'w-full text-left flex items-center gap-2 px-2 py-1.5 rounded-lg transition-colors text-[13px] text-gray-400 hover:bg-[#101830] hover:text-gray-200';
-                btn.innerHTML = `<span class="w-3"></span> <i class="fab fa-js w-4 text-center text-amber-400"></i> <span class="truncate">${file}</span>`;
-                btn.onclick = () => B.importFromGitHub(fullPath);
-                container.appendChild(btn);
-            }
-        });
-    },
-
-importFromGitHub: async function(path) {
-    B.toggleGhSidebar(false);
-    currentLoadedPath = path;
-    var o = localStorage.getItem('gh_owner');
-    var r = localStorage.getItem('gh_repo');
-    var t = localStorage.getItem('gh_token');
-    
-    B.toast('Fetching ' + path + '...', 'info');
-    try {
-        const encodedPath = path.split('/').map(encodeURIComponent).join('/');
-        const res = await fetch(`https://api.github.com/repos/${o}/${r}/contents/question-banks/${encodedPath}?ref=main`, {
-            headers: { 'Authorization': `token ${t}` }
-        });
-        if (!res.ok) throw new Error('Fetch failed');
-        const data = await res.json();
-        var text = b64DecodeUnicode(data.content.replace(/\n/g, ''));
-        
-        var banks = new Function('var window = {CBT_SUBJECT_BANKS: []};\n' + text + '\nreturn window.CBT_SUBJECT_BANKS;')();
-        if (Array.isArray(banks)) {
-            var qs = [];
-            banks.forEach(str => {
-                var p = B.parseDSL(str);
-                // FIXED: Map subject and topic names to the question objects
-                p.subjects.forEach(s => {
-                    s.topics.forEach(t => {
-                        t.questions.forEach(q => {
-                            q._importSubjName = s.name;
-                            q._importTopicName = t.name;
-                            qs.push(q);
-                        });
-                    });
-                });
-            });
-            B.showImportPreview(qs);
-        }
-    } catch (err) { B.toast(err.message, 'error'); }
-},
-
-    createNewFolder: async function() {
-        var path = prompt("Folder path (e.g., chemistry/organic):");
-        if (!path) return;
-        var o = localStorage.getItem('gh_owner'), r = localStorage.getItem('gh_repo'), t = localStorage.getItem('gh_token');
-        await fetch('/api/publish-bank', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ filename: `question-banks/${path}/.gitkeep`, code: '', githubToken: t, repoOwner: o, repoName: r })
-        });
-        B.toast('Folder created!', 'success');
-        B.loadGitHubTree();
-    },
-
-    createNewFile: async function() {
-        var path = prompt("File path (e.g., chemistry/organic/alkanes-bank.js):");
-        if (!path) return;
-        if (!path.endsWith('.js')) path += '.js';
-        var o = localStorage.getItem('gh_owner'), r = localStorage.getItem('gh_repo'), t = localStorage.getItem('gh_token');
-        await fetch('/api/publish-bank', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ filename: `question-banks/${path}`, code: 'window.CBT_SUBJECT_BANKS = window.CBT_SUBJECT_BANKS || [];', githubToken: t, repoOwner: o, repoName: r })
-        });
-        B.toast('File created!', 'success');
-        B.loadGitHubTree();
-    },
-
-    openPublish: function() {
-        B.openModal('publish-modal');
-        document.getElementById('pub-owner').value = localStorage.getItem('gh_owner') || '';
-        document.getElementById('pub-repo').value = localStorage.getItem('gh_repo') || '';
-        document.getElementById('pub-token').value = localStorage.getItem('gh_token') || '';
-        document.getElementById('pub-filename').value = currentLoadedPath || (B.slug(currentSubject()?.name) + '/' + B.slug(currentTopic()?.name) + '/bank.js');
-    },
-
-    submitPublish: async function() {
-    var o = document.getElementById('pub-owner').value.trim();
-    var r = document.getElementById('pub-repo').value.trim();
-    var t = document.getElementById('pub-token').value.trim();
-    var f = document.getElementById('pub-filename').value.trim();
-    
-    if (!o || !r || !t || !f) return B.toast('All fields required', 'error');
-    
-    var btn = document.getElementById('pub-submit');
-    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Publishing...';
-    btn.disabled = true;
-
-    var code = B.generateExportJSCode(false);
-    try {
-        // 1. Publish the bank file
-        var res = await fetch('/api/publish-bank', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ filename: f, code: code, githubToken: t, repoOwner: o, repoName: r })
-        });
-        if (!res.ok) throw new Error('Publish failed');
-        B.toast('Bank Published!', 'success');
-        currentLoadedPath = f;
-
-        // 2. Update index.html
-        B.toast('Updating index.html...', 'info');
-        var indexRes = await fetch('/api/publish-bank', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ 
-                filename: 'update-index', 
-                githubToken: t, 
-                repoOwner: o, 
-                repoName: r 
-            })
-        });
-        var indexData = await indexRes.json();
-        if (!indexRes.ok) throw new Error(indexData.error || 'Failed to update index.html');
-        
-        B.toast('Index updated successfully!', 'success');
-        B.closeModal('publish-modal');
-
-    } catch (err) { 
-        B.toast(err.message, 'error'); 
-    } finally { 
-        btn.innerHTML = '<i class="fas fa-cloud-arrow-up"></i> Publish'; 
-        btn.disabled = false; 
-    }
-},
-
-    slug: function(s) { return String(s || 'untitled').toLowerCase().replace(/[^a-z0-9]+/g, '-'); },
-
-    /* Writes "Label: text" and keeps extra lines. A continuation line that looks like a keyword
-       (for example "Answer: 5 m/s" inside an explanation) gets an invisible marker so the loader
-       treats it as text; the loader removes the marker again. */
-    dslField: function(label, text) {
-        var KEY = /^\s*(Subject|Duration|Topic|SubTopic|Type|Q\d+|Marks|Option|Answer|Explanation|[A-D])\s*:/i;
-        var parts = String(text == null ? '' : text).replace(/\r\n?/g, '\n').split('\n');
-        return label + ': ' + parts[0] + parts.slice(1).map(function(l) { return '\n' + (KEY.test(l) ? '\u200B' : '') + l; }).join('');
-    },
-
-generateExportJSCode: function(shuffle) {
-    var blocks = [];
-    appData.subjects.forEach(s => {
-        var lines = ['Subject: ' + s.name];
-        s.topics.forEach(t => {
-            lines.push('Topic: ' + t.name);
-            t.questions.forEach((q, i) => {
-                lines.push(`SubTopic: ${t.subTopics.find(x => x.id === q.subTopicId)?.name || 'General'}`);
-                lines.push(`Type: ${q.type}`);
-                
-                // Escape LaTeX backslashes in question text
-                var safeQuestion = String(q.question || '').replace(/\\/g, '\\\\').replace(/`/g, '\\`');
-                lines.push(`Q${String(i+1).padStart(3,'0')}: ${safeQuestion}`);
-                
-                if (q.type === 'MCQ') {
-                    q.options.forEach((opt, oi) => { 
-                        if (opt) {
-                            var safeOpt = String(opt).replace(/\\/g, '\\\\').replace(/`/g, '\\`');
-                            lines.push(`Option: ${'ABCD'[oi]}: ${safeOpt}`); 
-                        }
-                    });
-                    lines.push(`Answer: ${q.correct}`);
-                } else {
-                    var safeCorrect = String(q.correct || '').replace(/\\/g, '\\\\').replace(/`/g, '\\`');
-                    lines.push(`Answer: ${safeCorrect}`);
-                }
-                
-                if (q.explanation) {
-                    var safeExpl = String(q.explanation).replace(/\\/g, '\\\\').replace(/`/g, '\\`');
-                    lines.push(`Explanation: ${safeExpl}`);
-                }
-            });
-        });
-        blocks.push(lines.join('\n'));
-    });
-    return 'window.CBT_SUBJECT_BANKS = window.CBT_SUBJECT_BANKS || [];\n\n' + blocks.map(b => `window.CBT_SUBJECT_BANKS.push(\`${b}\n\`);`).join('\n\n');
-},
-
-    renderPreview: function() {
-        var container = document.getElementById('preview-content');
-        var s = currentSubject(), t = currentTopic();
-        if (!t) return container.innerHTML = '<div class="text-center text-slate-500 py-10">Select a topic to preview.</div>';
-        
-        var qs = t.questions;
-        if (selected.subTopicId) qs = qs.filter(q => q.subTopicId === selected.subTopicId);
-
-        var html = qs.map((q, i) => `
-            <div class="qcard p-4 mb-3">
-                <div class="flex items-center gap-2 mb-2">
-                    <span class="text-xs font-bold text-slate-500">Q${i+1}</span>
-                    <span class="chip bg-indigo-500/15 text-indigo-300">${esc(q.type)}</span>
-                </div>
-                <p class="text-sm font-medium text-slate-200 mb-3">${esc(q.question)}</p>
-                ${q.type === 'MCQ' ? q.options.map((o, oi) => `<div class="text-sm text-slate-400 mb-1"><strong class="text-slate-300">${'ABCD'[oi]})</strong> ${esc(o)}</div>`).join('') : ''}
-                <div class="mt-3 p-2 bg-emerald-500/10 border border-emerald-500/20 rounded text-xs text-emerald-300">
-                    <strong>Answer:</strong> ${esc(q.correct)}
-                </div>
-            </div>
-        `).join('');
-        
-        container.innerHTML = `<h2 class="font-bold text-lg mb-4">Preview: ${esc(t.name)}</h2>` + (html || '<div class="text-center text-slate-500">No questions.</div>');
-    }
-  };
-
-  window.B = B;
-  B.start();
+/* ---------- GitHub ---------- */
+cred:function(){return[localStorage.getItem('gh_owner'),localStorage.getItem('gh_repo'),localStorage.getItem('gh_token')]},
+b64:function(s){return decodeURIComponent(atob(s).split('').map(function(c){return'%'+('00'+c.charCodeAt(0).toString(16)).slice(-2)}).join(''))},
+loadTree:async function(){var o=$('gh-user').value.trim(),r=$('gh-repo').value.trim(),t=$('gh-token').value.trim();if(!o||!r||!t)return B.toast('Credentials required','error');
+  localStorage.setItem('gh_owner',o);localStorage.setItem('gh_repo',r);localStorage.setItem('gh_token',t);var c=$('tree');c.innerHTML='<div class="empty"><i class="fas fa-spinner fa-spin"></i></div>';
+  try{var res=await fetch('https://api.github.com/repos/'+o+'/'+r+'/git/trees/main?recursive=1',{headers:{Authorization:'token '+t}});if(!res.ok)throw new Error('Failed to load tree');var d=await res.json(),root={};
+   d.tree.forEach(function(it){if(it.path.indexOf('question-banks/')!==0||it.path==='question-banks/')return;var parts=it.path.replace('question-banks/','').split('/'),cu=root;
+    parts.forEach(function(p,i){if(!cu[p])cu[p]=(i===parts.length-1&&it.type==='blob')?'FILE':{};if(cu[p]!=='FILE')cu=cu[p]})});
+   tree=root;c.innerHTML='';B.drawTree(root,c,'')}catch(e){c.innerHTML='<div class="empty" style="color:var(--er)">'+esc(e.message)+'</div>'}},
+drawTree:function(tr,c,pp){if(!Object.keys(tr).length&&!pp){c.innerHTML='<div class="empty">No files found.</div>';return}
+  Object.keys(tr).filter(function(k){return tr[k]!=='FILE'}).sort().forEach(function(f){var fp=pp?pp+'/'+f:f,d=document.createElement('details'),s=document.createElement('summary');s.className='sub';s.innerHTML='<i class="fas fa-folder" style="color:var(--wr)"></i> '+esc(f);d.appendChild(s);var ch=document.createElement('div');ch.style.cssText='margin-left:12px;border-left:1px solid var(--bd);padding-left:6px';d.appendChild(ch);B.drawTree(tr[f],ch,fp);c.appendChild(d)});
+  Object.keys(tr).filter(function(k){return tr[k]==='FILE'}).sort().forEach(function(f){if(!/\.js$/.test(f)||f.indexOf('question-loader')>=0)return;var fp=pp?pp+'/'+f:f,b=document.createElement('button');b.className='sub';b.style.cssText='width:100%;border:0;background:none;text-align:left';b.innerHTML='<i class="fab fa-js" style="color:var(--wr)"></i> '+esc(f);b.onclick=function(){B.fromGH(fp)};c.appendChild(b)})},
+fromGH:async function(p){B.gh(false);path=p;var k=B.cred();B.toast('Fetching '+p+'…');
+  try{var res=await fetch('https://api.github.com/repos/'+k[0]+'/'+k[1]+'/contents/question-banks/'+p.split('/').map(encodeURIComponent).join('/')+'?ref=main',{headers:{Authorization:'token '+k[2]}});if(!res.ok)throw new Error('Fetch failed');
+   var d=await res.json();B.showImport(B.fromJS(B.b64(d.content.replace(/\n/g,''))))}catch(e){B.toast(e.message,'error')}},
+post:function(b){var k=B.cred();return fetch('/api/publish-bank',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({githubToken:k[2],repoOwner:k[0],repoName:k[1]},b))})},
+newFolder:async function(){var p=prompt('Folder path (e.g. chemistry/organic):');if(!p)return;await B.post({filename:'question-banks/'+p+'/.gitkeep',code:''});B.toast('Folder created','success');B.loadTree()},
+newFile:async function(){var p=prompt('File path (e.g. chemistry/organic/alkanes-bank.js):');if(!p)return;if(!/\.js$/.test(p))p+='.js';await B.post({filename:'question-banks/'+p,code:'window.CBT_SUBJECT_BANKS = window.CBT_SUBJECT_BANKS || [];'});B.toast('File created','success');B.loadTree()},
+openPublish:function(){B.modal('pub');$('p-o').value=localStorage.getItem('gh_owner')||'';$('p-r').value=localStorage.getItem('gh_repo')||'';$('p-t').value=localStorage.getItem('gh_token')||'';$('p-f').value=path||(B.slug((subj()||{}).name)+'/'+B.slug((top()||{}).name)+'/bank.js')},
+submitPublish:async function(){var o=$('p-o').value.trim(),r=$('p-r').value.trim(),t=$('p-t').value.trim(),f=$('p-f').value.trim();if(!o||!r||!t||!f)return B.toast('All fields required','error');
+  localStorage.setItem('gh_owner',o);localStorage.setItem('gh_repo',r);localStorage.setItem('gh_token',t);var b=$('p-go');b.disabled=true;b.innerHTML='<i class="fas fa-spinner fa-spin"></i>Publishing…';
+  try{var res=await B.post({filename:f,code:B.gen()});if(!res.ok)throw new Error('Publish failed');path=f;B.toast('Bank published','success');
+   var ir=await B.post({filename:'update-index'});var id=await ir.json();if(!ir.ok)throw new Error(id.error||'Failed to update index.html');B.toast('Index updated','success');B.close('pub')}
+  catch(e){B.toast(e.message,'error')}finally{b.disabled=false;b.innerHTML='<i class="fas fa-cloud-arrow-up"></i>Publish'}}
+};
+window.B=B;B.start();
 })();
 </script>
-
-  <!-- Unified Import/Export Modal -->
-<div id="file-ops-modal" class="modal-shell hidden">
-  <div class="modal-card">
-    <div class="flex items-center justify-between px-5 py-3.5 border-b border-[#1e2740] bg-[#0c1222]">
-      <h2 class="font-bold text-sm"><i class="fas fa-file-import text-indigo-400 mr-2"></i>Import / Export</h2>
-      <button onclick="B.closeModal('file-ops-modal')" class="w-8 h-8 rounded-lg bg-[#16203a]"><i class="fas fa-times"></i></button>
-    </div>
-    
-    <div class="p-5 space-y-6">
-      
-      <!-- IMPORT SECTION -->
-      <div>
-        <h3 class="text-xs font-bold text-slate-400 uppercase mb-3"><i class="fas fa-download text-indigo-400 mr-1"></i> Import</h3>
-        <div class="grid grid-cols-2 gap-3">
-          <button onclick="document.getElementById('file-md-input').click()" class="btn btn-ghost justify-center !py-4 !bg-indigo-600/10 !border-indigo-500/30 !text-indigo-300 flex-col !h-auto">
-            <i class="fas fa-file-alt text-2xl mb-1"></i>
-            <span class="text-[11px] font-bold">Markdown (.md)</span>
-          </button>
-          <button onclick="document.getElementById('file-js-input').click()" class="btn btn-ghost justify-center !py-4 !bg-amber-600/10 !border-amber-500/30 !text-amber-300 flex-col !h-auto">
-            <i class="fab fa-js text-2xl mb-1"></i>
-            <span class="text-[11px] font-bold">JS Bank (.js)</span>
-          </button>
-        </div>
-        <input type="file" id="file-md-input" accept=".md,.txt" class="hidden" onchange="B.handleMdFileSelect(this)">
-        <input type="file" id="file-js-input" accept=".js,.txt" class="hidden" onchange="B.handleJsFileSelect(this)">
-      </div>
-
-      <!-- EXPORT SECTION -->
-      <div>
-        <h3 class="text-xs font-bold text-slate-400 uppercase mb-3"><i class="fas fa-upload text-amber-400 mr-1"></i> Export</h3>
-        <div class="grid grid-cols-2 gap-3">
-          <button onclick="B.copyExport()" class="btn btn-ghost justify-center !py-4 !bg-emerald-600/10 !border-emerald-500/30 !text-emerald-300 flex-col !h-auto">
-            <i class="fas fa-copy text-2xl mb-1"></i>
-            <span class="text-[11px] font-bold">Copy JS Code</span>
-          </button>
-          <button onclick="B.downloadExport()" class="btn btn-ghost justify-center !py-4 !bg-sky-600/10 !border-sky-500/30 !text-sky-300 flex-col !h-auto">
-            <i class="fas fa-download text-2xl mb-1"></i>
-            <span class="text-[11px] font-bold">Download .js</span>
-          </button>
-        </div>
-      </div>
-
-      <!-- PREVIEW SECTION (Hidden by default) -->
-      <div id="file-import-preview" class="hidden rounded-xl border border-[#26314f] bg-[#0a1020] p-4">
-        <div id="file-import-summary" class="text-sm font-semibold text-slate-200 mb-2"></div>
-        <div class="flex items-center gap-2 mt-3">
-            <button onclick="B.applyImport()" class="btn btn-amber w-full justify-center !py-2"><i class="fas fa-check"></i> Confirm Import</button>
-        </div>
-      </div>
-      
-      <p id="file-ops-status" class="text-[11.5px] text-slate-400 text-center"></p>
-    </div>
-  </div>
-</div>
-
-<!-- Update the header button to open this modal instead of the old one -->
-
-<script>
-  // Override the header button to open the new modal
-  document.addEventListener('DOMContentLoaded', () => {
-      // Find the existing "Paste" button and change its onclick
-      const headerButtons = document.querySelectorAll('header button');
-      headerButtons.forEach(btn => {
-          if (btn.innerHTML.includes('Paste')) {
-              btn.setAttribute('onclick', "B.openModal('file-ops-modal')");
-              btn.innerHTML = '<i class="fas fa-file-import"></i><span class="hidden sm:inline">Import/Export</span>';
-          }
-      });
-  });
-
-  // Add the new functions to the B object
-  Object.assign(window.B, {
-    handleMdFileSelect: function(input) {
-        var file = input.files[0]; if (!file) return;
-        var reader = new FileReader();
-        reader.onload = function(e) {
-            var text = e.target.result;
-            var parsed = B.parseMarkdownToCBT(text);
-            B.showFileImportPreview(parsed, 'Markdown');
-        };
-        reader.readAsText(file);
-    },
-    
-    handleJsFileSelect: function(input) {
-        var file = input.files[0]; if (!file) return;
-        var reader = new FileReader();
-        reader.onload = function(e) {
-            try {
-                var banks = new Function('var window = {CBT_SUBJECT_BANKS: []};\n' + e.target.result + '\nreturn window.CBT_SUBJECT_BANKS;')();
-                var parsed = [];
-                if (Array.isArray(banks)) {
-                    banks.forEach(str => {
-                        var p = B.parseDSL(str);
-                        p.subjects.forEach(s => {
-                            s.topics.forEach(t => {
-                                t.questions.forEach(q => {
-                                    q._importSubjName = s.name;
-                                    q._importTopicName = t.name;
-                                    parsed.push(q);
-                                });
-                            });
-                        });
-                    });
-                }
-                B.showFileImportPreview(parsed, 'JS Bank');
-            } catch(err) { B.toast('Invalid JS file', 'error'); }
-        };
-        reader.readAsText(file);
-    },
-
-    showFileImportPreview: function(questions, sourceName) {
-        if (!questions || questions.length === 0) return B.toast('No questions found in file.', 'error');
-        
-        pendingImport = questions;
-        document.getElementById('file-import-preview').classList.remove('hidden');
-        
-        var subjs = [...new Set(questions.map(q => q._importSubjName || 'Unknown'))];
-        var tops = [...new Set(questions.map(q => q._importTopicName || 'Unknown'))];
-        
-        document.getElementById('file-import-summary').innerHTML = `
-            <div class="flex items-center gap-2 mb-2">
-              <span class="chip bg-indigo-500/20 text-indigo-300">${sourceName}</span>
-              <span class="text-sm text-emerald-400 font-bold">${questions.length} Questions Found</span>
-            </div>
-            <div class="text-xs text-slate-400">
-              <strong>Subjects:</strong> ${subjs.join(', ')}<br>
-              <strong>Topics:</strong> ${tops.join(', ')}
-            </div>
-        `;
-        
-        document.getElementById('file-ops-status').textContent = 'Ready to import. Click Confirm to apply.';
-        B.openModal('file-ops-modal');
-    },
-
-    copyExport: function() {
-        var code = B.generateExportJSCode(false);
-        navigator.clipboard.writeText(code).then(() => {
-            B.toast('Copied to clipboard!', 'success');
-            document.getElementById('file-ops-status').textContent = 'JS Code copied successfully.';
-        }).catch(() => B.toast('Copy failed', 'error'));
-    },
-
-    downloadExport: function() {
-        var code = B.generateExportJSCode(false);
-        var blob = new Blob([code], {type: 'text/javascript'});
-        var a = document.createElement('a');
-        a.href = URL.createObjectURL(blob); 
-        a.download = (B.slug(currentSubject()?.name) || 'bank') + '-' + (B.slug(currentTopic()?.name) || 'export') + '.js'; 
-        a.click();
-        B.toast('Downloaded successfully!', 'success');
-        document.getElementById('file-ops-status').textContent = 'File downloaded.';
-    }
-  });
-</script>
-  
 </body>
 </html>
