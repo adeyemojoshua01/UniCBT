@@ -137,7 +137,7 @@
      while someone is using the app, the "new version ready" bar appears by itself.
      Add or remove file paths below to match your site (data / question-bank files too). */
   var WATCH = ['index.html', 'css/style.css', 'css/theme-aurora.css', 'css/study-features.css', 'css/theme-atlas.css',
-    'js/app-core.js', 'js/app-exam.js', 'js/app-ai.js', 'js/app-results.js', 'js/explanation-viewer.js', 'js/navigation.js', 'js/init.js', 'js/atlas-polish.js', 'js/auth.js', 'js/firebase-config.js'];
+    'js/app-core.js', 'js/app-exam.js', 'js/app-ai.js', 'js/app-results.js', 'js/explanation-viewer.js', 'js/navigation.js', 'js/init.js', 'js/atlas-polish.js'];
   var loadedFp = null, lastCheck = 0;
   function hash(str) { var h = 5381; for (var i = 0; i < str.length; i++) { h = ((h << 5) + h + str.charCodeAt(i)) | 0; } return (h >>> 0).toString(36); }
   function fingerprint() {
