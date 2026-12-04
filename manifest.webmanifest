@@ -1,0 +1,11 @@
+{
+  "name": "AcademyCBT",
+  "short_name": "AcademyCBT",
+  "description": "Course question practice, study notes and timed CBT papers.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#060912",
+  "theme_color": "#060912",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}
