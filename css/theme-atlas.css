@@ -213,3 +213,85 @@ html.atlas-theming, html.atlas-theming * { transition: background-color .35s, co
 
 /* never show the update bar during an exam */
 body[data-mode="test"] #atlas-update { display: none; }
+
+
+/* =========================================================================
+   EXAM PANEL — question card, options, palette, sticky action bar
+   (pure CSS: works on the existing markup from app-exam.js)
+   ========================================================================= */
+:root { --gold-fill: #d9b24c; --on-gold: #17110a; --bar-bg: rgba(8, 12, 22, .88); }
+html[data-theme="light"] { --gold-fill: #8a6a14; --on-gold: #fffaf0; --bar-bg: rgba(251, 248, 241, .92); }
+
+/* layout: wide reading column + slim palette */
+#app-container [class*="_72px"] { grid-template-columns: minmax(0, 1fr) 96px !important; gap: 28px !important; max-width: 1120px; }
+@media (max-width: 767.98px) { #app-container [class*="_72px"] { grid-template-columns: minmax(0, 1fr) !important; } }
+
+/* the card */
+#app-container [class*="_72px"] > div:first-child > div {
+  background: var(--ink-850) !important; border: 1px solid var(--rule) !important; border-radius: 22px !important;
+  box-shadow: 0 30px 60px -34px rgba(0, 0, 0, .75) !important; overflow: clip;
+}
+html[data-theme="light"] #app-container [class*="_72px"] > div:first-child > div { box-shadow: 0 24px 50px -34px rgba(40, 30, 10, .35) !important; }
+
+/* header: counter, chips, progress */
+#app-container [class*="_72px"] > div:first-child > div > div:first-child { padding: 20px 26px 18px !important; border-bottom: 1px solid var(--rule) !important; background: none !important; }
+#app-container [class*="_72px"] > div:first-child > div > div:first-child > div:first-child > div:first-child > span:first-child { color: var(--vellum-lo) !important; font-weight: 600; font-size: .85rem; }
+#app-container [class*="_72px"] > div:first-child > div > div:first-child > div:first-child > div:first-child > span:first-child > span {
+  font-family: var(--display); font-size: 2.1rem; font-weight: 500; line-height: 1; color: var(--gold) !important; margin: 0 4px; letter-spacing: -.03em;
+}
+#app-container [class*="_72px"] .rounded-md { background: none !important; border: 1px solid var(--rule); color: var(--vellum-dim) !important; font-weight: 700; padding: 3px 9px !important; border-radius: 999px !important; }
+#app-container [class*="_72px"] > div:first-child > div > div:first-child .h-1\.5 { height: 3px; background: var(--rule) !important; margin-top: 16px !important; }
+#app-container [class*="_72px"] > div:first-child > div > div:first-child .h-1\.5 > div { background: linear-gradient(90deg, var(--gold-fill), #ecd48a) !important; border-radius: 3px; }
+#app-container [class*="_72px"] > div:first-child > div > div:first-child button.bg-red-50 { background: none !important; border: 1px solid rgba(229, 125, 147, .4); color: #e57d93 !important; border-radius: 999px; padding: 5px 12px; }
+
+/* question text */
+#app-container [class*="_72px"] p.text-base { font-family: var(--display); font-size: clamp(1.15rem, 2.4vw, 1.42rem); font-weight: 450; line-height: 1.62; color: var(--vellum) !important; letter-spacing: -.005em; }
+#app-container [class*="_72px"] > div:first-child > div > div:nth-child(2) { padding: 28px 26px 30px !important; }
+@media (min-width: 768px) { #app-container [class*="_72px"] > div:first-child > div > div:nth-child(2) { padding: 36px 40px 38px !important; } }
+
+/* material buttons (notes / images) */
+#app-container [class*="_72px"] .bg-purple-100, #app-container [class*="_72px"] .bg-blue-100 { background: none !important; border: 1px solid var(--rule); color: var(--vellum-dim) !important; border-radius: 999px !important; }
+#app-container [class*="_72px"] button.bg-purple-100:hover, #app-container [class*="_72px"] button.bg-blue-100:hover { border-color: var(--gold-dim); color: var(--gold) !important; }
+
+/* options */
+.cbt-option-label { background: transparent !important; border: 1px solid var(--rule) !important; border-radius: 16px !important; padding: 16px 18px !important; align-items: center !important; transition: border-color .2s, background .2s, transform .2s !important; }
+.cbt-option-label:hover { border-color: var(--gold-dim) !important; background: rgba(217, 178, 76, .05) !important; transform: translateX(3px); }
+.cbt-option-label > span:first-child {
+  width: 32px !important; height: 32px !important; border-radius: 50% !important; background: transparent !important; border: 1px solid var(--gold-dim);
+  color: var(--gold) !important; font-family: var(--display); font-size: .95rem !important; font-weight: 600 !important; transition: background .2s, color .2s;
+}
+.cbt-option-label > span:last-child { color: var(--vellum) !important; font-size: .98rem !important; line-height: 1.55; font-weight: 450 !important; }
+.cbt-radio:checked + .cbt-option-label { border-color: var(--gold-fill) !important; background: rgba(217, 178, 76, .1) !important; box-shadow: inset 3px 0 0 var(--gold-fill); }
+.cbt-radio:checked + .cbt-option-label > span:first-child { background: var(--gold-fill) !important; color: var(--on-gold) !important; border-color: var(--gold-fill); }
+.cbt-radio:focus-visible + .cbt-option-label { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+/* text answers */
+#app-container [class*="_72px"] textarea, #app-container [class*="_72px"] input[type="text"] { background: var(--ink-800) !important; border: 1px solid var(--rule) !important; border-radius: 14px !important; color: var(--vellum) !important; }
+#app-container [class*="_72px"] textarea:focus, #app-container [class*="_72px"] input[type="text"]:focus { border-color: var(--gold-fill) !important; box-shadow: 0 0 0 3px rgba(217, 178, 76, .16) !important; outline: 0; }
+
+/* sticky action bar */
+#app-container [class*="_72px"] > div:first-child > div > div:last-child {
+  position: sticky; bottom: 0; z-index: 5; padding: 14px 20px !important; background: var(--bar-bg) !important;
+  backdrop-filter: blur(14px); border-top: 1px solid var(--rule) !important;
+}
+#app-container [class*="_72px"] > div:first-child > div > div:last-child button { border-radius: 999px !important; font-weight: 700; padding: 11px 22px !important; }
+#app-container [class*="_72px"] > div:first-child > div > div:last-child button.bg-gray-200 { background: transparent !important; border: 1px solid var(--rule); color: var(--vellum-dim) !important; }
+#app-container [class*="_72px"] > div:first-child > div > div:last-child button.bg-gray-200:hover:not(:disabled) { border-color: var(--gold-dim); color: var(--vellum) !important; }
+#app-container [class*="_72px"] > div:first-child > div > div:last-child button.bg-green-600 { background: var(--gold-fill) !important; color: var(--on-gold) !important; border: 0; box-shadow: 0 10px 24px -12px rgba(217, 178, 76, .7) !important; }
+#app-container [class*="_72px"] > div:first-child > div > div:last-child button.bg-green-600:hover { filter: brightness(1.08); }
+
+/* question palette */
+#app-container aside { top: 0 !important; }
+#app-container aside .w-16 { width: 100% !important; background: var(--ink-850) !important; border: 1px solid var(--rule) !important; border-radius: 20px !important; padding: 14px 10px !important; box-shadow: none !important; }
+#app-container aside .w-16 > div:first-child { font-size: 0; margin-bottom: 12px !important; }
+#app-container aside .w-16 > div:first-child::after { content: "Questions"; font-size: .64rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--vellum-lo); }
+#app-container aside .grid { grid-template-columns: repeat(2, 1fr) !important; gap: 6px !important; max-height: 62vh; overflow-y: auto; scrollbar-width: none; }
+#app-container aside .grid button { width: 100% !important; height: 36px !important; border-radius: 11px !important; background: transparent !important; border: 1px solid var(--rule) !important; color: var(--vellum-lo) !important; font-family: var(--display); font-size: .82rem !important; font-weight: 600 !important; box-shadow: none !important; }
+#app-container aside .grid button:hover { border-color: var(--gold-dim) !important; color: var(--vellum) !important; }
+#app-container aside .grid button.bg-green-100 { background: rgba(217, 178, 76, .16) !important; border-color: var(--gold-dim) !important; color: var(--gold) !important; }
+#app-container aside .grid button.bg-blue-600 { background: var(--gold-fill) !important; border-color: var(--gold-fill) !important; color: var(--on-gold) !important; box-shadow: 0 0 0 3px rgba(217, 178, 76, .22) !important; }
+#app-container aside > button { width: 100% !important; margin-top: 10px !important; border-radius: 16px !important; background: transparent !important; border: 1px solid rgba(229, 125, 147, .4) !important; color: #e57d93 !important; padding: 10px 6px !important; }
+#app-container aside > button:hover { background: rgba(200, 52, 79, .1) !important; }
+
+/* explanation panel: match the card */
+#app-container [class*="_72px"] .rounded-xl.border.bg-gray-50 { border-radius: 16px !important; background: var(--ink-800) !important; border-color: var(--rule) !important; }
