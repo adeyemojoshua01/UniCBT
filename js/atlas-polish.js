@@ -90,12 +90,13 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 
   /* ---------- show the sw.js VERSION in the on-screen version label ---------- */
-  var swVersion = null;
+  var swVersion = null, buildId = '';
   try { swVersion = localStorage.getItem('atlas_sw_version'); } catch (e) {}
   function paintVersion() {
-    if (!swVersion) return;
+    if (!swVersion && !buildId) return;
+    swVersion = swVersion || '3.0.1';
     document.querySelectorAll('#app-container span, #app-container p, #app-container div').forEach(function (el) {
-      if (el.children.length === 0 && /^version\s+\S+\s+eduCBT$/i.test((el.textContent || '').trim())) el.textContent = 'version ' + swVersion + ' eduCBT';
+      if (el.children.length === 0 && /^version\s+\S+\s+eduCBT$/i.test((el.textContent || '').trim())) el.textContent = 'version ' + swVersion + (buildId ? ' · build ' + buildId : '') + ' eduCBT';
     });
   }
   window.atlasPaintVersion = paintVersion;
@@ -113,16 +114,44 @@
   }
 
   /* ---------- installable app / offline / update bar ---------- */
+  /* (showUpdateBar is defined just below) */
   function showUpdateBar(worker) {
     if (document.getElementById('atlas-update')) return;
     var bar = document.createElement('div');
     bar.id = 'atlas-update'; bar.setAttribute('role', 'status');
     bar.innerHTML = '<span><i class="fas fa-arrow-rotate-right"></i> A new version is ready</span><button type="button">Refresh</button><button type="button" class="later" aria-label="Dismiss">Later</button>';
     var btns = bar.querySelectorAll('button');
-    btns[0].onclick = function () { btns[0].textContent = 'Updating…'; worker.postMessage('SKIP_WAITING'); };
+    btns[0].onclick = function () { btns[0].textContent = 'Updating…'; if (worker) worker.postMessage('SKIP_WAITING'); setTimeout(function () { location.reload(); }, worker ? 2500 : 0); };
     btns[1].onclick = function () { bar.remove(); };
     document.body.appendChild(bar);
   }
+  /* ---------- AUTO update detection (no version number to change) ----------
+     Fingerprints your site files each time the app is opened. If any file changes
+     while someone is using the app, the "new version ready" bar appears by itself.
+     Add or remove file paths below to match your site (data / question-bank files too). */
+  var WATCH = ['index.html', 'css/style.css', 'css/theme-aurora.css', 'css/study-features.css', 'css/theme-atlas.css',
+    'js/app-core.js', 'js/app-exam.js', 'js/app-ai.js', 'js/app-results.js', 'js/explanation-viewer.js', 'js/navigation.js', 'js/init.js', 'js/atlas-polish.js'];
+  var loadedFp = null, lastCheck = 0;
+  function hash(str) { var h = 5381; for (var i = 0; i < str.length; i++) { h = ((h << 5) + h + str.charCodeAt(i)) | 0; } return (h >>> 0).toString(36); }
+  function fingerprint() {
+    return Promise.all(WATCH.map(function (u) {
+      return fetch(u, { cache: 'no-cache' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) { return u + ':' + hash(t); }).catch(function () { return u + ':x'; });
+    })).then(function (parts) { return hash(parts.join('|')); });
+  }
+  function autoCheck(force) {
+    if (!navigator.onLine) return;
+    var now = Date.now();
+    if (!force && now - lastCheck < 5 * 60 * 1000) return;
+    lastCheck = now;
+    fingerprint().then(function (fp) {
+      if (loadedFp === null) { loadedFp = fp; buildId = fp.slice(0, 6); paintVersion(); return; }
+      if (fp !== loadedFp) showUpdateBar(null);
+    });
+  }
+  window.addEventListener('load', function () { setTimeout(function () { autoCheck(true); }, 1500); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) autoCheck(false); });
+  setInterval(function () { autoCheck(false); }, 10 * 60 * 1000);
+
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
     var reloading = false;
     navigator.serviceWorker.addEventListener('controllerchange', function () {
