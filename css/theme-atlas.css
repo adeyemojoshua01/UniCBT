@@ -199,3 +199,17 @@ html.atlas-theming, html.atlas-theming * { transition: background-color .35s, co
   body[data-mode="test"] #atlas-dock, body[data-mode="resume-prompt"] #atlas-dock { display: none; }
   body:not([data-mode="test"]) #app-container { padding-bottom: 96px !important; }
 }
+
+/* ---------- "New version ready" bar ---------- */
+#atlas-update {
+  position: fixed; z-index: 1000; left: 50%; transform: translateX(-50%); bottom: max(18px, env(safe-area-inset-bottom));
+  display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 18px; border-radius: 16px; max-width: calc(100vw - 24px);
+  background: #0a0f1c; color: #efe9da; border: 1px solid rgba(217, 178, 76, .5); box-shadow: 0 18px 40px -12px rgba(0, 0, 0, .85); font-size: .88rem;
+}
+#atlas-update i { color: #d9b24c; margin-right: 6px; }
+#atlas-update button { padding: 7px 14px; border-radius: 10px; font-weight: 700; background: #d9b24c; color: #17110a; border: 0; cursor: pointer; }
+#atlas-update button.later { background: transparent; color: #a9b4cc; font-weight: 600; }
+@media (max-width: 1023.98px) { #atlas-update { bottom: 92px; } }
+
+/* never show the update bar during an exam */
+body[data-mode="test"] #atlas-update { display: none; }
