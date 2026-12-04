@@ -95,7 +95,7 @@
   function paintVersion() {
     if (!swVersion) return;
     document.querySelectorAll('#app-container span, #app-container p, #app-container div').forEach(function (el) {
-      if (el.children.length === 0 && /^version\s+\S+\s+AcademyCBT$/i.test((el.textContent || '').trim())) el.textContent = 'version ' + swVersion + ' AcademyCBT';
+      if (el.children.length === 0 && /^version\s+\S+\s+eduCBT$/i.test((el.textContent || '').trim())) el.textContent = 'version ' + swVersion + ' eduCBT';
     });
   }
   window.atlasPaintVersion = paintVersion;
