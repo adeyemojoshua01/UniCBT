@@ -2,7 +2,7 @@ window.CBT_SUBJECT_BANKS = window.CBT_SUBJECT_BANKS || [];
 
 window.CBT_SUBJECT_BANKS.push(`Subject: Engineering math 1
 Topic: Differentiation note
-SubTopic: Product rule
+SubTopic: General rule
 Type: MCQ
 Q001: \\(\\text{Differentiate } x^2\\)
 Option: A: \\(2x\\)
