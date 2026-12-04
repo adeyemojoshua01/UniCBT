@@ -94,9 +94,16 @@
   try { swVersion = localStorage.getItem('atlas_sw_version'); } catch (e) {}
   function paintVersion() {
     if (!swVersion && !buildId) return;
-    swVersion = swVersion || '3.0.1';
+    var ver = swVersion || '';
     document.querySelectorAll('#app-container span, #app-container p, #app-container div').forEach(function (el) {
-      if (el.children.length === 0 && /^version\s+\S+\s+eduCBT$/i.test((el.textContent || '').trim())) el.textContent = 'version ' + swVersion + (buildId ? ' · build ' + buildId : '') + ' eduCBT';
+      if (el.children.length) return;
+      var name = el.getAttribute('data-atlas-name');
+      if (name === null) {
+        var m = (el.textContent || '').trim().match(/^version\s+\S+\s*(.*)$/i); /* e.g. "version 3.0.1 AcadamyCBT" */
+        if (!m) return;
+        name = m[1]; el.setAttribute('data-atlas-name', name);
+      }
+      el.textContent = 'version ' + (ver || '3.0.1') + (buildId ? ' · build ' + buildId : '') + (name ? ' ' + name : '');
     });
   }
   window.atlasPaintVersion = paintVersion;
