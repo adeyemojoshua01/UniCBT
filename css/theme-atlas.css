@@ -1,0 +1,143 @@
+/* =========================================================================
+   AcademyCBT — css/theme-atlas.css  ("Atlas" structural layer)
+   Load LAST (after theme-aurora.css and study-features.css).
+   It re-shapes the layout of the existing markup, no JS changes needed:
+     desktop  -> a vertical SPINE rail replaces the top bar
+     home     -> editorial hero + ledger strip + "doors" instead of 3 cards
+     subjects -> ruled index (one entry per line) instead of a card grid
+     hub      -> flat folios with hairline rules
+   ========================================================================= */
+:root {
+  --rail: 76px;
+  --vellum: #efe9da; --vellum-dim: #b9b3a3; --vellum-lo: #7f8aa3;
+  --gold: #d9b24c; --gold-dim: rgba(217, 178, 76, .38);
+  --rule: rgba(239, 233, 218, .11);
+  --display: 'Fraunces', Georgia, 'Iowan Old Style', serif;
+  --text: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --tx-hi: var(--vellum); --tx-mid: var(--vellum-dim);
+}
+html, body { font-family: var(--text); }
+h1, h2 { font-family: var(--display) !important; font-optical-sizing: auto; }
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+/* ---------- Header: slim glass bar on small screens ---------- */
+header.bg-green-700 {
+  background: rgba(7, 11, 20, .82) !important; backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--gold-dim); box-shadow: none;
+}
+header.bg-green-700 h1 { font-size: 1.05rem; font-weight: 600; letter-spacing: .01em; }
+header.bg-green-700 p { color: var(--vellum-lo) !important; }
+header .bg-white\/15 { background: transparent !important; border: 1px solid var(--gold-dim); color: var(--gold); }
+
+/* ---------- SPINE rail (desktop) ---------- */
+@media (min-width: 1024px) {
+  header.bg-green-700 {
+    position: fixed !important; inset: 0 auto 0 0; width: var(--rail); z-index: 40;
+    border-bottom: 0; border-right: 1px solid var(--rule);
+    background: linear-gradient(180deg, #0a0f1c, #060912) !important;
+  }
+  header.bg-green-700::after {
+    content: ""; position: absolute; top: 0; right: -1px; width: 1px; height: 38%;
+    background: linear-gradient(180deg, var(--gold), transparent);
+  }
+  header .max-w-7xl { max-width: none; height: 100%; flex-direction: column; align-items: center; padding: 20px 0 !important; gap: 0; }
+  header .max-w-7xl > div:first-child { flex-direction: column; gap: 22px; align-items: center; }
+  header .max-w-7xl > div:first-child .min-w-0 { text-align: center; }
+  header .max-w-7xl h1 {
+    writing-mode: vertical-rl; transform: rotate(180deg); overflow: visible;
+    font-size: 1.15rem; letter-spacing: .14em; color: var(--vellum);
+  }
+  header .max-w-7xl p { display: none; }
+  #header-actions { flex-direction: column; flex-wrap: nowrap; margin-top: auto; align-items: center; gap: 10px; }
+  #header-actions button { width: 46px; height: 46px; padding: 0 !important; justify-content: center; border-radius: 14px; }
+  #header-actions button span { display: none !important; }
+  #header-actions > div.text-right { display: none !important; }
+  #timer-display {
+    flex-direction: column; gap: 2px; width: 62px; padding: 10px 2px !important; font-size: .82rem !important;
+    border-radius: 14px; border: 1px solid var(--gold-dim); background: transparent !important; color: var(--gold) !important;
+  }
+  #app-container {
+    height: 100dvh !important; margin: 0 0 0 var(--rail) !important;
+    max-width: none !important; width: calc(100vw - var(--rail)); padding: 40px clamp(28px, 5vw, 80px) 64px !important;
+  }
+}
+
+/* ---------- Home: editorial hero ---------- */
+#app-container > section:first-child {
+  background: none !important; border: 0 !important; box-shadow: none !important; border-radius: 0 !important;
+  border-bottom: 1px solid var(--rule) !important; margin-bottom: 44px !important; overflow: visible;
+}
+#app-container > section:first-child > .absolute { display: none; }
+#app-container > section:first-child > .relative { padding: 0 0 36px !important; }
+#app-container > section:first-child .rounded-full {
+  background: none !important; color: var(--gold) !important; padding: 0 !important;
+  font-size: .78rem; letter-spacing: .08em; text-transform: none; gap: 10px; margin-bottom: 26px !important;
+}
+#app-container > section:first-child .rounded-full span { width: 34px; height: 1px; border-radius: 0; background: var(--gold) !important; }
+#app-container > section:first-child .rounded-3xl {
+  background: transparent !important; border: 1px solid var(--gold-dim); color: var(--gold); box-shadow: none !important; border-radius: 50%;
+}
+#app-container > section:first-child h2 {
+  font-size: clamp(2.5rem, 6.2vw, 5rem); font-weight: 500; line-height: .98; letter-spacing: -.035em; color: var(--vellum) !important;
+}
+#app-container > section:first-child p { color: var(--vellum-dim) !important; font-size: 1.02rem; line-height: 1.65; }
+
+/* ledger strip */
+#app-container > section:first-child .grid { display: flex; flex-wrap: wrap; gap: 0; margin-top: 44px !important; }
+#app-container > section:first-child .grid > div {
+  flex: 1 1 140px; background: none !important; border: 0 !important; border-left: 1px solid var(--rule) !important;
+  border-radius: 0 !important; padding: 2px 0 2px 22px !important; box-shadow: none !important;
+}
+#app-container > section:first-child .grid > div:first-child { border-left: 0 !important; padding-left: 0 !important; }
+#app-container > section:first-child .grid > div > div:first-child {
+  font-family: var(--display); font-size: clamp(2.2rem, 4vw, 3.4rem); font-weight: 400; line-height: 1; color: var(--gold) !important; font-variant-numeric: lining-nums;
+}
+#app-container > section:first-child .grid > div > div:last-child { margin-top: 8px; text-transform: none; letter-spacing: .02em; font-size: .8rem; color: var(--vellum-lo) !important; }
+
+/* ---------- Home: "doors" instead of cards ---------- */
+#app-container > section.grid { display: block; }
+#app-container > section.grid > div { display: block; }
+#app-container > section.grid > div > button {
+  display: block; width: 100%; background: none !important; box-shadow: none !important; border-radius: 0 !important;
+  border: 0 !important; border-top: 1px solid var(--rule) !important; padding: 30px 6px !important;
+  transition: padding-left .25s ease, background .25s ease, border-color .25s;
+}
+#app-container > section.grid > div > button:last-of-type { border-bottom: 1px solid var(--rule) !important; }
+#app-container > section.grid > div > button:hover { padding-left: 22px !important; border-top-color: var(--gold) !important; background: linear-gradient(90deg, rgba(217,178,76,.07), transparent 70%) !important; }
+#app-container > section.grid > div > button h3 { font-family: var(--display); font-size: clamp(1.5rem, 3vw, 2.2rem); font-weight: 500; letter-spacing: -.02em; color: var(--vellum) !important; }
+#app-container > section.grid > div > button p { color: var(--vellum-dim) !important; max-width: 56ch; }
+#app-container > section.grid > div > button .rounded-2xl { background: transparent !important; border: 1px solid var(--gold-dim); color: var(--gold) !important; border-radius: 50%; }
+#app-container > section.grid > div > button span.rounded-lg { background: none !important; border: 1px solid var(--rule); color: var(--vellum-dim) !important; border-radius: 999px; font-weight: 600; }
+
+/* ---------- Subject selection: ruled index ---------- */
+.dash-header, .hub-header { max-width: 1000px; padding: 0 0 28px !important; margin: 0 auto; background: none !important; border: 0 !important; }
+.dash-header h2, .hub-header h2 { font-size: clamp(2rem, 4.5vw, 3.4rem) !important; font-weight: 500; letter-spacing: -.03em; }
+#app-container .grid.md\:grid-cols-2 { grid-template-columns: 1fr !important; gap: 0 !important; }
+.subject-card-container { border-top: 1px solid var(--rule); }
+.subject-card-container:last-child { border-bottom: 1px solid var(--rule); }
+.subject-card {
+  position: relative !important; background: none !important; border: 0 !important; box-shadow: none !important; border-radius: 0 !important;
+  padding: 26px 8px 26px 26px !important; transition: padding-left .25s, background .25s;
+}
+.subject-card:hover { padding-left: 38px !important; background: linear-gradient(90deg, rgba(255,255,255,.04), transparent 75%) !important; transform: none !important; }
+.subject-accent-line { position: absolute !important; left: 0; top: 22px; bottom: 22px; width: 3px !important; height: auto !important; border-radius: 3px; }
+.subject-card h3 { font-family: var(--display); font-size: 1.55rem; font-weight: 500; letter-spacing: -.02em; color: var(--vellum) !important; }
+.dash-tag { background: none !important; border: 0 !important; padding: 0 14px 0 0 !important; color: var(--vellum-dim) !important; font-weight: 500; }
+
+/* ---------- Study Hub: flat folios ---------- */
+.accordion-item { background: none !important; border: 0 !important; border-top: 1px solid var(--rule) !important; border-radius: 0 !important; box-shadow: none !important; }
+.accordion-header { padding: 22px 4px !important; background: none !important; }
+.accordion-header:hover { background: rgba(255,255,255,.03) !important; }
+.hub-topic-card { background: none !important; border: 0 !important; border-top: 1px dashed var(--rule) !important; border-radius: 0 !important; box-shadow: none !important; padding: 16px 4px 16px 18px !important; }
+.hub-topic-card:hover { background: rgba(217,178,76,.05) !important; transform: none !important; }
+.hub-topic-card h4 { font-family: var(--display); font-size: 1.05rem !important; font-weight: 500; color: var(--vellum) !important; }
+.continue-card { border-radius: 0 !important; border: 0 !important; border-left: 3px solid var(--gold) !important; background: linear-gradient(90deg, rgba(217,178,76,.1), transparent) !important; }
+.hub-progress span { background: var(--gold); }
+
+/* ---------- Note reader: full-bleed sheet on desktop ---------- */
+@media (min-width: 768px) { #note-viewer-shell { border-radius: 6px !important; } }
+#note-viewer-content { font-size: 1.04rem; }
+#note-viewer-content h1, #note-viewer-content h2 { font-weight: 500; letter-spacing: -.02em; }
+#note-viewer-title { font-family: var(--display); font-weight: 500; }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
