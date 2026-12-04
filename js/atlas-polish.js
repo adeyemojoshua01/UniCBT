@@ -74,7 +74,7 @@
   }
   function wireApp() {
     ['showLanding', 'showCandidateOptions', 'showAllNotes', 'showSubjectNotes', 'showModeSelection'].forEach(function (n) {
-      wrap(n, function () { reveal(); syncDock(); });
+      wrap(n, function () { reveal(); syncDock(); setTimeout(paintVersion, 0); });
     });
     wrap('updateHeader', syncDock);
     wrap('renderQuestion', syncDock);
@@ -88,6 +88,29 @@
     else { var tries = 0, t = setInterval(function () { if (window.app || ++tries > 40) { clearInterval(t); if (window.app) wireApp(); } }, 100); }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+
+  /* ---------- show the sw.js VERSION in the on-screen version label ---------- */
+  var swVersion = null;
+  try { swVersion = localStorage.getItem('atlas_sw_version'); } catch (e) {}
+  function paintVersion() {
+    if (!swVersion) return;
+    document.querySelectorAll('#app-container span, #app-container p, #app-container div').forEach(function (el) {
+      if (el.children.length === 0 && /^version\s+\S+\s+eduCBT$/i.test((el.textContent || '').trim())) el.textContent = 'version ' + swVersion + ' eduCBT';
+    });
+  }
+  window.atlasPaintVersion = paintVersion;
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.addEventListener('message', function (e) {
+      if (e.data && e.data.type === 'VERSION') {
+        swVersion = e.data.version;
+        try { localStorage.setItem('atlas_sw_version', swVersion); } catch (x) {}
+        paintVersion();
+      }
+    });
+    navigator.serviceWorker.ready.then(function (reg) {
+      if (reg.active) reg.active.postMessage('GET_VERSION');
+    }).catch(function () {});
+  }
 
   /* ---------- installable app / offline / update bar ---------- */
   function showUpdateBar(worker) {
