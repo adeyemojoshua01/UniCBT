@@ -89,8 +89,41 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 
-  /* ---------- installable app / offline ---------- */
+  /* ---------- installable app / offline / update bar ---------- */
+  function showUpdateBar(worker) {
+    if (document.getElementById('atlas-update')) return;
+    var bar = document.createElement('div');
+    bar.id = 'atlas-update'; bar.setAttribute('role', 'status');
+    bar.innerHTML = '<span><i class="fas fa-arrow-rotate-right"></i> A new version is ready</span><button type="button">Refresh</button><button type="button" class="later" aria-label="Dismiss">Later</button>';
+    var btns = bar.querySelectorAll('button');
+    btns[0].onclick = function () { btns[0].textContent = 'Updating…'; worker.postMessage('SKIP_WAITING'); };
+    btns[1].onclick = function () { bar.remove(); };
+    document.body.appendChild(bar);
+  }
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-    window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+    var reloading = false;
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      if (reloading || !sessionStorage.getItem('atlas_sw_seen')) return; /* ignore the very first install */
+      if (window.app && app.data && app.data.mode === 'test') return; /* never reload in the middle of an exam */
+      reloading = true; location.reload();
+    });
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (reg) {
+        sessionStorage.setItem('atlas_sw_seen', navigator.serviceWorker.controller ? '1' : '');
+        if (!navigator.serviceWorker.controller) sessionStorage.removeItem('atlas_sw_seen');
+        if (reg.waiting && navigator.serviceWorker.controller) showUpdateBar(reg.waiting);
+        reg.addEventListener('updatefound', function () {
+          var w = reg.installing;
+          if (!w) return;
+          w.addEventListener('statechange', function () {
+            if (w.state === 'installed' && navigator.serviceWorker.controller) showUpdateBar(w);
+          });
+        });
+        /* look for a new version when the app is opened/returned to, and every 30 min */
+        var check = function () { reg.update().catch(function () {}); };
+        document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
+        setInterval(check, 30 * 60 * 1000);
+      }).catch(function () {});
+    });
   }
 })();
