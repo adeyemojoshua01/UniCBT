@@ -1,9 +1,9 @@
 /* sw.js — offline support + fast updates for AcademyCBT.
    ┌─────────────────────────────────────────────────────────────┐
-   │  EVERY TIME YOU DEPLOY: change VERSION below (v2, v3, ...)  │
-   │  Users then see an "Updated — tap to refresh" bar.          │
+   │  Updates are now detected AUTOMATICALLY (atlas-polish.js).  │
+   │  VERSION is only a label; change it when you like.          │
    └─────────────────────────────────────────────────────────────┘ */
-var VERSION = '3.1.1';
+var VERSION = '3.1.0';
 var CACHE = 'academycbt-' + VERSION;
 var SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon.svg', 'css/style.css', 'css/theme-aurora.css', 'css/study-features.css', 'css/theme-atlas.css',
   'js/app-core.js', 'js/app-exam.js', 'js/app-ai.js', 'js/app-results.js', 'js/explanation-viewer.js', 'js/navigation.js', 'js/init.js', 'js/atlas-polish.js'];
