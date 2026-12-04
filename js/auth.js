@@ -1,0 +1,134 @@
+/* auth.js — email + password login (Firebase Auth). Load BEFORE the app scripts.
+   - blocks the app until the user is signed in (and verified, if required)
+   - keeps each account's scores / bookmarks / highlights separate on a shared phone */
+(function () {
+  'use strict';
+  var html = document.documentElement;
+  var USER_KEYS = ['cbt_results', 'cbt_exam_state', 'cbt_last_read', 'cbt_note_settings', 'cbt_bookmarks', 'cbt_highlights', 'cbt_read', 'cbt_video_pos'];
+  var CFG = window.ATLAS_FIREBASE || {};
+  var NEED_VERIFY = window.ATLAS_REQUIRE_VERIFIED !== false;
+  var ls = { get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+             set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+             del: function (k) { try { localStorage.removeItem(k); } catch (e) {} } };
+  var gate, auth;
+
+  /* ---------- per-account data swap (reloads the page when the account changes) ---------- */
+  function stash(uid) { USER_KEYS.forEach(function (k) { var v = ls.get(k); if (v !== null) ls.set('atlas_u_' + uid + '_' + k, v); ls.del(k); }); }
+  function restore(uid) { USER_KEYS.forEach(function (k) { var v = ls.get('atlas_u_' + uid + '_' + k); if (v !== null) ls.set(k, v); }); }
+  function enter(user) {
+    var active = ls.get('atlas_active_uid');
+    if (active !== user.uid) {
+      if (active) stash(active);            /* park the previous person's data */
+      if (active) restore(user.uid);        /* bring this person's data back */
+      ls.set('atlas_active_uid', user.uid); /* first ever login on this phone keeps existing data */
+      location.reload(); return;
+    }
+    ls.set('atlas_email', user.email || '');
+    html.classList.add('atlas-authed');
+    if (gate) gate.remove();
+    document.dispatchEvent(new Event('atlas-signed-in'));
+  }
+  function leave() {
+    var uid = ls.get('atlas_active_uid');
+    if (uid) { stash(uid); ls.del('atlas_active_uid'); }
+    return auth ? auth.signOut().catch(function () {}).then(function () { location.reload(); }) : location.reload();
+  }
+  window.atlasSignOut = leave;
+
+  /* ---------- UI ---------- */
+  var MSG = {
+    'auth/invalid-credential': 'Email or password is incorrect.', 'auth/wrong-password': 'Email or password is incorrect.', 'auth/user-not-found': 'Email or password is incorrect.',
+    'auth/email-already-in-use': 'An account with this email already exists. Try signing in.', 'auth/weak-password': 'Password must be at least 6 characters.',
+    'auth/invalid-email': 'Please enter a valid email address.', 'auth/too-many-requests': 'Too many attempts. Wait a few minutes and try again.',
+    'auth/network-request-failed': 'No internet connection. Check your network and try again.', 'auth/user-disabled': 'This account has been disabled.', 'auth/missing-password': 'Enter your password.'
+  };
+  function say(el, text, ok) { el.textContent = text || ''; el.className = 'au-msg' + (ok ? ' ok' : ''); }
+  function err(e) { return MSG[e && e.code] || 'Something went wrong. Please try again.'; }
+
+  function build() {
+    gate = document.createElement('div'); gate.id = 'atlas-auth';
+    gate.innerHTML =
+      '<div class="au-art"><div class="au-brand">AcademyCBT</div><h1>Practice.<br>Understand.<br>Pass.</h1><p>Timed papers, instant explanations and your own study notes — all in one place.</p></div>' +
+      '<div class="au-panel"><div class="au-card" id="au-body"></div></div>';
+    document.body.appendChild(gate);
+  }
+  function show(view, note) {
+    var b = document.getElementById('au-body');
+    if (view === 'verify') {
+      var u = auth.currentUser;
+      b.innerHTML = '<h2>Check your inbox</h2><p class="au-sub">We sent a verification link to <b></b>. Open it, then come back here.</p>' +
+        '<button class="au-btn" id="au-done">I’ve verified — continue</button><button class="au-link" id="au-resend">Resend email</button><button class="au-link" id="au-out">Use a different account</button><div class="au-msg" id="au-m"></div>';
+      b.querySelector('b').textContent = u.email;
+      var m = b.querySelector('#au-m');
+      b.querySelector('#au-done').onclick = function () { u.reload().then(function () { if (u.emailVerified) enter(u); else say(m, 'Not verified yet. Open the link in the email first.'); }); };
+      b.querySelector('#au-resend').onclick = function () { u.sendEmailVerification().then(function () { say(m, 'Verification email sent again.', true); }).catch(function (e) { say(m, err(e)); }); };
+      b.querySelector('#au-out').onclick = leave;
+      return;
+    }
+    var up = view === 'up';
+    b.innerHTML = '<h2>' + (up ? 'Create your account' : 'Welcome back') + '</h2><p class="au-sub">' + (up ? 'Use a real email — you’ll use it to sign in.' : 'Sign in to continue your practice.') + '</p>' +
+      '<label>Email<input id="au-email" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com"></label>' +
+      '<label>Password<span class="au-pw"><input id="au-pass" type="password" autocomplete="' + (up ? 'new-password' : 'current-password') + '" placeholder="' + (up ? 'At least 6 characters' : 'Your password') + '"><button type="button" id="au-eye" aria-label="Show password"><i class="fas fa-eye"></i></button></span></label>' +
+      (up ? '' : '<button class="au-link right" id="au-forgot" type="button">Forgot password?</button>') +
+      '<div class="au-msg" id="au-m"></div><button class="au-btn" id="au-go">' + (up ? 'Create account' : 'Sign in') + '</button>' +
+      '<p class="au-switch">' + (up ? 'Already have an account?' : 'New here?') + ' <button class="au-link" id="au-swap" type="button">' + (up ? 'Sign in' : 'Create an account') + '</button></p>';
+    var m2 = b.querySelector('#au-m'), em = b.querySelector('#au-email'), pw = b.querySelector('#au-pass'), go = b.querySelector('#au-go');
+    if (note) say(m2, note, true);
+    b.querySelector('#au-eye').onclick = function () { pw.type = pw.type === 'password' ? 'text' : 'password'; };
+    b.querySelector('#au-swap').onclick = function () { show(up ? 'in' : 'up'); };
+    function submit() {
+      var e = em.value.trim(), p = pw.value;
+      if (!e || !p) { say(m2, 'Enter your email and password.'); return; }
+      go.disabled = true; go.textContent = 'Please wait…'; say(m2, '');
+      var job = up ? auth.createUserWithEmailAndPassword(e, p).then(function (c) { return c.user.sendEmailVerification().catch(function () {}); }) : auth.signInWithEmailAndPassword(e, p);
+      job.catch(function (x) { say(m2, err(x)); go.disabled = false; go.textContent = up ? 'Create account' : 'Sign in'; });
+    }
+    go.onclick = submit; pw.onkeydown = function (ev) { if (ev.key === 'Enter') submit(); };
+    var fg = b.querySelector('#au-forgot');
+    if (fg) fg.onclick = function () {
+      var e = em.value.trim(); if (!e) { say(m2, 'Type your email above first.'); return; }
+      auth.sendPasswordResetEmail(e).then(function () { say(m2, 'Password reset email sent. Check your inbox.', true); }).catch(function (x) { say(m2, err(x)); });
+    };
+  }
+
+  /* ---------- account button (rail / top bar) + menu ---------- */
+  function accountUI() {
+    var inner = document.querySelector('header .max-w-7xl');
+    if (!inner || document.getElementById('atlas-account-btn')) return;
+    var btn = document.createElement('button');
+    btn.id = 'atlas-account-btn'; btn.type = 'button'; btn.title = 'Account'; btn.setAttribute('aria-label', 'Account');
+    btn.innerHTML = '<i class="fas fa-user"></i>';
+    btn.onclick = function () {
+      var ex = document.getElementById('atlas-account-menu'); if (ex) { ex.remove(); return; }
+      var m = document.createElement('div'); m.id = 'atlas-account-menu';
+      m.innerHTML = '<div class="am-label">Signed in as</div><div class="am-mail"></div><button type="button">Sign out</button>';
+      m.querySelector('.am-mail').textContent = ls.get('atlas_email') || '';
+      m.querySelector('button').onclick = function () { if (confirm('Sign out of this device?')) leave(); };
+      document.body.appendChild(m);
+      setTimeout(function () { document.addEventListener('click', function close(e) { if (!m.contains(e.target) && e.target !== btn) { m.remove(); document.removeEventListener('click', close); } }); }, 0);
+    };
+    inner.appendChild(btn);
+  }
+  document.addEventListener('atlas-signed-in', function () { setTimeout(accountUI, 0); });
+
+  /* ---------- start ---------- */
+  function start() {
+    build();
+    var ok = window.firebase && CFG.apiKey && CFG.apiKey.indexOf('PASTE') !== 0;
+    if (!ok) {
+      /* SDK did not load (offline first visit) or config missing */
+      if (ls.get('atlas_active_uid') && !(CFG.apiKey && CFG.apiKey.indexOf('PASTE') === 0)) { html.classList.add('atlas-authed'); gate.remove(); document.dispatchEvent(new Event('atlas-signed-in')); return; }
+      document.getElementById('au-body').innerHTML = '<h2>Can’t reach sign-in</h2><p class="au-sub">' + (CFG.apiKey && CFG.apiKey.indexOf('PASTE') === 0 ? 'Login is not set up yet. Add your Firebase settings in js/firebase-config.js.' : 'Connect to the internet once to sign in.') + '</p><button class="au-btn" onclick="location.reload()">Try again</button>';
+      return;
+    }
+    firebase.initializeApp(CFG); auth = firebase.auth();
+    var first = true;
+    auth.onAuthStateChanged(function (user) {
+      if (!user) { if (first) show('in'); first = false; html.classList.remove('atlas-authed'); if (!document.getElementById('atlas-auth')) build(), show('in'); return; }
+      first = false;
+      if (NEED_VERIFY && !user.emailVerified) { show('verify'); return; }
+      enter(user);
+    });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
