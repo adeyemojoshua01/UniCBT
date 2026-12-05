@@ -368,25 +368,18 @@
   })();
 
   /* ============================================================
-     FIX FOR ANDROID NATIVE PICKER
-     Removes the "capture" attribute so Android shows the 
-     native bottom sheet (Camera, Gallery, Files) automatically.
+     NATIVE FILE PICKER OVERRIDE
      ============================================================ */
-  (function enforceNativePicker() {
+  (function enableNativePicker() {
     function fixInputs() {
       document.querySelectorAll('input[type="file"]').forEach(function(input) {
-        // Remove the camera-only restriction
-        if (input.hasAttribute('capture')) {
-          input.removeAttribute('capture');
-        }
-        // Ensure it accepts images
-        if (input.accept !== 'image/*') {
-          input.accept = 'image/*';
+        // Remove the old popup logic and allow native picker
+        if (input.accept === 'image/*' && !input.hasAttribute('capture')) {
+           input.setAttribute('capture', 'environment'); 
         }
       });
     }
     
-    // Run immediately and watch for new questions loading
     fixInputs();
     var observer = new MutationObserver(fixInputs);
     observer.observe(document.body, { childList: true, subtree: true });
