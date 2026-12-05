@@ -67,6 +67,7 @@
     }
     var up = view === 'up';
     b.innerHTML = '<h2>' + (up ? 'Create your account' : 'Welcome back') + '</h2><p class="au-sub">' + (up ? 'Use a real email — you’ll use it to sign in.' : 'Sign in to continue your practice.') + '</p>' +
+      '<button type="button" class="au-google" id="au-google"><svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.7 6c4.5-4.2 6.9-10.3 6.9-17.7z"/><path fill="#FBBC05" d="M10.5 28.7a14.5 14.5 0 0 1 0-9.4l-7.9-6.1a24 24 0 0 0 0 21.6l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.7-6c-2.1 1.5-4.9 2.4-8.2 2.4-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg><span>Continue with Google</span></button><div class="au-or"><span>or use email</span></div>' +
       '<label>Email<input id="au-email" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com"></label>' +
       '<label>Password<span class="au-pw"><input id="au-pass" type="password" autocomplete="' + (up ? 'new-password' : 'current-password') + '" placeholder="' + (up ? 'At least 6 characters' : 'Your password') + '"><button type="button" id="au-eye" aria-label="Show password"><i class="fas fa-eye"></i></button></span></label>' +
       (up ? '' : '<button class="au-link right" id="au-forgot" type="button">Forgot password?</button>') +
@@ -74,6 +75,8 @@
       '<p class="au-switch">' + (up ? 'Already have an account?' : 'New here?') + ' <button class="au-link" id="au-swap" type="button">' + (up ? 'Sign in' : 'Create an account') + '</button></p>';
     var m2 = b.querySelector('#au-m'), em = b.querySelector('#au-email'), pw = b.querySelector('#au-pass'), go = b.querySelector('#au-go');
     if (note) say(m2, note, true);
+    b.querySelector('#au-google').onclick = googleSignIn.bind(null, m2);
+    if (/FBAN|FBAV|Instagram|WhatsApp|Telegram|Line\/|MicroMessenger|; wv\)/i.test(navigator.userAgent)) say(m2, 'Google sign-in may be blocked inside this app. If it fails, open this page in Chrome or Safari, or use email and password.');
     b.querySelector('#au-eye').onclick = function () { pw.type = pw.type === 'password' ? 'text' : 'password'; };
     b.querySelector('#au-swap').onclick = function () { show(up ? 'in' : 'up'); };
     function submit() {
@@ -89,6 +92,19 @@
       var e = em.value.trim(); if (!e) { say(m2, 'Type your email above first.'); return; }
       auth.sendPasswordResetEmail(e).then(function () { say(m2, 'Password reset email sent. Check your inbox.', true); }).catch(function (x) { say(m2, err(x)); });
     };
+  }
+
+  function googleSignIn(msgEl) {
+    var provider = new firebase.auth.GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' }); /* always show the list of accounts on the phone */
+    say(msgEl, '');
+    auth.signInWithPopup(provider).catch(function (e) {
+      var c = e && e.code;
+      if (c === 'auth/popup-closed-by-user' || c === 'auth/cancelled-popup-request') return;
+      if (c === 'auth/popup-blocked' || c === 'auth/operation-not-supported-in-this-environment') { auth.signInWithRedirect(provider); return; }
+      if (c === 'auth/unauthorized-domain') { say(msgEl, 'This website address is not allowed yet. Add it in Firebase → Authentication → Settings → Authorized domains.'); return; }
+      say(msgEl, err(e));
+    });
   }
 
   /* ---------- account button (rail / top bar) + menu ---------- */
@@ -122,6 +138,7 @@
       return;
     }
     firebase.initializeApp(CFG); auth = firebase.auth();
+    auth.getRedirectResult().catch(function () {});
     var first = true;
     auth.onAuthStateChanged(function (user) {
       if (!user) { if (first) show('in'); first = false; html.classList.remove('atlas-authed'); if (!document.getElementById('atlas-auth')) build(), show('in'); return; }
