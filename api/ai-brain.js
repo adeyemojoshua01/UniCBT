@@ -63,7 +63,14 @@ module.exports = async function handler(req, res) {
       ? `REFERENCE ANSWER:\n"""${referenceAnswer}"""\n\n` 
       : `QUESTION TEXT:\n"""${questionText || 'Unknown question'}"""\n\nNOTE: No reference answer provided. Solve the QUESTION TEXT step-by-step.\n\n`;
 
-    // WE CHANGED THE OUTPUT FORMAT HERE FOR STREAMING
+    // NEW, HIGHLY RESTRICTIVE GRADING RULES
+    const strictMathPrompt = 
+      'CRITICAL GRADING RULES:\n' +
+      '1. Assume the student is correct unless there is a blatant, undeniable arithmetic error (like 2+2=5).\n' +
+      '2. Mathematics allows for multiple equivalent forms. If the student\'s final answer is mathematically equal to the correct answer (e.g., using a trigonometric identity like sin(3θ)), you MUST award full marks. Do NOT deduct marks just because they used a different identity.\n' +
+      '3. DO NOT hallucinate mistakes. Before you claim the student made a mistake, carefully verify their steps. If their algebra is valid, DO NOT penalize them.\n' +
+      '4. If you are unsure if an answer is wrong, give them the benefit of the doubt and award full marks.\n';
+
     const formatInstructions = 
       'Respond in EXACTLY this format (no JSON, no markdown code blocks):\n' +
       'SCORE: <number>\n' +
@@ -74,14 +81,16 @@ module.exports = async function handler(req, res) {
       const many = images.length > 1;
       const prompt =
         'You are a fair but rigorous examiner and tutor.\n' +
+        strictMathPrompt + '\n' +
         (many ? `The ${images.length} attached images are consecutive pages. Read them in order.\n` : 'The attached image contains a student\'s HANDWRITTEN answer.\n') +
-        'Step 1: transcribe the handwriting.\nStep 2: grade the answer.\n\n' + refContext +
+        'Step 1: transcribe the handwriting accurately.\nStep 2: grade the answer.\n\n' + refContext +
         `Award a score between 0 and ${maxMarks}.\n\n` + formatInstructions + '\n' + mathInstructions;
 
       messages = [{ role: 'user', content: [{ type: 'text', text: prompt }].concat(images.map((url) => ({ type: 'image_url', image_url: { url } }))) }];
     } else {
       const prompt =
-        'You are a fair but rigorous examiner and tutor marking a theory question.\n\n' + refContext +
+        'You are a fair but rigorous examiner and tutor marking a theory question.\n' +
+        strictMathPrompt + '\n\n' + refContext +
         `STUDENT ANSWER:\n"""${studentAnswer}"""\n\n` +
         `Award a score between 0 and ${maxMarks}.\n\n` + formatInstructions + '\n' + mathInstructions;
 
@@ -102,12 +111,12 @@ module.exports = async function handler(req, res) {
         else { const m = await getModels(p); candidates = p.pick(m.list, isImage, m.raw); }
       } catch (e) { lastError = e.message; continue; }
       
-      candidates = candidates.slice(0, 2); // Try max 2 models per provider for streaming to save time
+      candidates = candidates.slice(0, 2); 
       
       for (let i = 0; i < candidates.length && !streamSuccess; i++) {
         if (Date.now() - started > budget) break;
         try {
-          const payload = { model: candidates[i], messages, max_tokens: isImage ? 1600 : 1200, temperature: 0.2, stream: true };
+          const payload = { model: candidates[i], messages, max_tokens: isImage ? 1600 : 1200, temperature: 0.1, stream: true };
           
           const ctl = new AbortController();
           const timer = setTimeout(() => ctl.abort(), 20000); 
@@ -123,7 +132,6 @@ module.exports = async function handler(req, res) {
             throw new Error(`Failed (HTTP ${completionRes.status})`);
           }
 
-          // SETUP STREAMING HEADERS FOR THE FRONTEND
           res.setHeader('Content-Type', 'text/plain; charset=utf-8');
           res.setHeader('Cache-Control', 'no-cache');
           res.setHeader('Connection', 'keep-alive');
@@ -138,7 +146,7 @@ module.exports = async function handler(req, res) {
             
             buffer += decoder.decode(value, { stream: true });
             let lines = buffer.split('\n');
-            buffer = lines.pop(); // Keep the incomplete last line in the buffer
+            buffer = lines.pop(); 
 
             for (const line of lines) {
               if (line.trim() === '') continue;
@@ -148,10 +156,8 @@ module.exports = async function handler(req, res) {
                 try {
                   const data = JSON.parse(line.slice(6));
                   const content = data.choices[0].delta.content || '';
-                  if (content) res.write(content); // Send the text chunk to the frontend immediately!
-                } catch (e) {
-                  // Ignore parse errors on partial chunks
-                }
+                  if (content) res.write(content);
+                } catch (e) { /* Ignore */ }
               }
             }
           }
@@ -159,8 +165,7 @@ module.exports = async function handler(req, res) {
           res.end();
           clearTimeout(timer);
           streamSuccess = true;
-          return; // Exit function successfully since we streamed
-
+          return;
         } catch (e) {
           lastError = e.message || lastError;
         }
