@@ -26,45 +26,28 @@
     });
   }
 
-  // BULLETPROOF MATH FORMATTER
   function formatMathForMathJax(str) {
     if (typeof str !== 'string') return str;
-    
-    // 1. Fix spacing in delimiters
     str = str.replace(/\\\s+\(/g, '\\(').replace(/\\\s+\)/g, '\\)');
     str = str.replace(/\\\s+\[/g, '\\[').replace(/\\\s+\]/g, '\\]');
-
-    // 2. Convert standard $ delimiters
     str = str.replace(/\$\$([\s\S]*?)\$\$/g, '\\[$1\\]');
     str = str.replace(/\$([^\$]+?)\$/g, '\\($1\\)');
-
-    // 3. Split by lines to handle line-by-line formatting
+    
     var lines = str.split('\n');
     var formattedLines = lines.map(function(line) {
       if (!line.trim()) return line;
-
-      // If the line is already wrapped in MathJax delimiters, leave it alone
-      if (line.indexOf('\\(') !== -1 || line.indexOf('\\[') !== -1 || line.indexOf('$$') !== -1) {
-        return line;
-      }
-
-      // Check if the line contains any LaTeX commands (e.g., \frac, \theta, \sin) or math symbols
+      if (line.indexOf('\\(') !== -1 || line.indexOf('\\[') !== -1 || line.indexOf('$$') !== -1) return line;
+      
       var hasLatex = /\\[a-zA-Z]+/.test(line);
       var hasMathSymbols = /[\^_]|[=<>]|\b(sin|cos|tan|csc|sec|cot|log|ln)\b/i.test(line);
 
       if (hasLatex || hasMathSymbols) {
-        // If it's a list item or heading, only wrap the math part
         var listMatch = line.match(/^(\d+\.\s+|[a-z]\)\s+|[-*]\s+)(.*)/i);
-        if (listMatch) {
-          return listMatch[1] + '\\( ' + listMatch[2].trim() + ' \\)';
-        }
-        // Otherwise, wrap the entire line
+        if (listMatch) return listMatch[1] + '\\( ' + listMatch[2].trim() + ' \\)';
         return '\\( ' + line.trim() + ' \\)';
       }
-
       return line;
     });
-
     return formattedLines.join('\n');
   }
 
@@ -79,8 +62,6 @@
       body: JSON.stringify(payload)
     });
     if (!res.ok) throw new Error('AI service responded with ' + res.status);
-    var contentType = res.headers.get('content-type') || '';
-    if (contentType.indexOf('application/json') === -1) throw new Error('AI service unavailable');
     var data = await res.json();
     if (data && data.error) throw new Error(data.error);
     return data;
@@ -91,8 +72,8 @@
       var data = await callAIBrain(payload);
       return {
         score: Number(data.score) || 0,
-        reason: String(data.reason || ''),
-        transcription: data.transcription || null,
+        reason: formatMathForMathJax(String(data.reason || '')),
+        transcription: data.transcription ? formatMathForMathJax(String(data.transcription)) : null,
         offline: false
       };
     } catch (err) {
@@ -100,6 +81,46 @@
       fb.offline = true;
       return fb;
     }
+  }
+
+  /* ============================================================
+     TYPEWRITER EFFECT FOR AI REPLIES
+     ============================================================ */
+  async function typeWriter(element, text, qId, isFinal) {
+    element.innerHTML = '';
+    var currentText = '';
+    var i = 0;
+    
+    return new Promise(function(resolve) {
+      function type() {
+        if (i < text.length) {
+          currentText += text.charAt(i);
+          // We use innerText so MathJax doesn't interfere while typing
+          element.innerText = currentText; 
+          i++;
+          
+          // Scroll to bottom so user sees the text typing
+          var container = document.getElementById('app-container');
+          if (container) container.scrollTop = container.scrollHeight;
+
+          // If it hits a newline or a LaTeX command closing bracket, render math
+          if (text.charAt(i-1) === '\n' || text.charAt(i-1) === ')' || text.charAt(i-1) === ']') {
+            if (window.MathJax && window.MathJax.typesetPromise) {
+              window.MathJax.typesetPromise([element]).catch(function () {});
+            }
+          }
+          
+          setTimeout(type, 10); // Speed of typing (10ms per character)
+        } else {
+          // Done typing, do a final MathJax render to ensure everything is perfect
+          if (window.MathJax && window.MathJax.typesetPromise) {
+            window.MathJax.typesetPromise([element]).catch(function () {});
+          }
+          resolve();
+        }
+      }
+      type();
+    });
   }
 
   var aiMethods = {
@@ -132,8 +153,8 @@
             var result = await gradeOrFallback(payload, isImage ? '' : userAns, reference, maxMarks);
             var score = Math.max(0, Math.min(maxMarks, Number(result.score) || 0));
             
-            var finalExplanation = formatMathForMathJax('Model Answer:\n\n"' + (reference || 'Evaluated based on standard principles') + '"\n\nAI Feedback: ' + result.reason +
-                (isImage ? '\n\nAI Transcription: "' + (result.transcription || 'N/A') + '"' : ''));
+            var finalExplanation = 'Model Answer:\n\n"' + (reference || 'Evaluated based on standard principles') + '"\n\nAI Feedback: ' + result.reason +
+                (isImage ? '\n\nAI Transcription: "' + (result.transcription || 'N/A') + '"' : '');
 
             d.answerRevealed[q.id] = {
               isCorrect: score >= maxMarks * 0.4,
@@ -225,7 +246,7 @@
 
       var btn = document.getElementById('theory-text-btn-' + qId);
       var originalHTML = btn ? btn.innerHTML : '';
-      if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Grading…'; }
+      if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Thinking…'; }
 
       var reference = q.explanation || q.correct || '';
       var maxMarks = q.maxMarks || 10;
@@ -236,7 +257,7 @@
         );
         var score = Math.max(0, Math.min(maxMarks, Number(result.score) || 0));
         
-        var finalExplanation = formatMathForMathJax('Model Answer:\n\n"' + (reference || 'Evaluated based on standard principles') + '"\n\nAI Feedback: ' + result.reason);
+        var finalExplanation = 'Model Answer:\n\n"' + (reference || 'Evaluated based on standard principles') + '"\n\nAI Feedback: ' + result.reason;
 
         this.data.answerRevealed[qId] = {
           isCorrect: score >= maxMarks * 0.4,
@@ -300,7 +321,7 @@
 
       var btn = document.getElementById('theory-image-btn-' + qId);
       var originalHTML = btn ? btn.innerHTML : '';
-      if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Processing…'; }
+      if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Reading image…'; }
 
       var isStudy = this.data.examMode === 'study';
       var timestamp = Date.now();
@@ -330,7 +351,7 @@
 
         var score = Math.max(0, Math.min(maxMarks, Number(result.score) || 0));
         
-        var finalExplanation = formatMathForMathJax('Model Answer:\n\n"' + (reference || 'Evaluated based on standard principles') + '"\n\nAI Transcription: "' + (result.transcription || 'N/A') + '"\n\nAI Feedback: ' + result.reason);
+        var finalExplanation = 'Model Answer:\n\n"' + (reference || 'Evaluated based on standard principles') + '"\n\nAI Transcription: "' + (result.transcription || 'N/A') + '"\n\nAI Feedback: ' + result.reason;
 
         this.data.answerRevealed[qId] = {
           isCorrect: score >= maxMarks * 0.4,
@@ -339,7 +360,14 @@
         };
         this.saveExamState();
         this.toast('AI grading complete: ' + score + '/' + maxMarks, 'success');
+        
+        // Start typing effect
         this.renderQuestion();
+        setTimeout(() => {
+          var explBox = document.querySelector('.explanation-box');
+          if (explBox) typeWriter(explBox, finalExplanation);
+        }, 300);
+
       } catch (err) {
         if (this._lastImageRequest[qId] !== timestamp) return;
         if (btn) { btn.disabled = false; btn.innerHTML = originalHTML; }
@@ -360,6 +388,19 @@
         var id = Number(el.id.replace('theory-image-preview-container-', ''));
         if (!isNaN(id)) self.paintTheoryPages(id);
       });
+      
+      // Hook into the explanation box to use typeWriter if it exists
+      setTimeout(() => {
+        var explBox = document.querySelector('.explanation-box');
+        if (explBox && explBox.getAttribute('data-typing') !== 'true') {
+           var text = explBox.innerText;
+           if (text) {
+             explBox.setAttribute('data-typing', 'true');
+             typeWriter(explBox, text);
+           }
+        }
+      }, 100);
+
       return r;
     };
   })();
