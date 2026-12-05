@@ -1,3 +1,4 @@
+// POST /api/ai-brain  — AI proxy with Streaming
 const GROQ_BASE = 'https://api.groq.com/openai/v1';
 const MAX_IMAGES = 3;
 const MAX_TEXT = 8000;
@@ -17,10 +18,10 @@ function envList(name) { return String(process.env[name] || '').split(',').map((
 
 function buildProviders() {
   const all = {
-    groq: process.env.GROQ_API_KEY && { name: 'groq', key: process.env.GROQ_API_KEY, base: GROQ_BASE, jsonMode: true, pick(ids, isImage) { if (isImage) { const c = VISION_PREFERENCE.filter((m) => ids.includes(m)); ids.forEach((id) => { if (/vision|llava|llama-4|scout|maverick/i.test(id) && !c.includes(id)) c.push(id); }); return c; } const textModels = ids.filter((id) => !/vision|whisper|guard/i.test(id)); const c = TEXT_PREFERENCE.filter((m) => textModels.includes(m)); textModels.forEach((id) => { if (!c.includes(id)) c.push(id); }); return c; } },
-    gemini: process.env.GEMINI_API_KEY && { name: 'gemini', key: process.env.GEMINI_API_KEY, base: GEMINI_BASE, jsonMode: false, pick: (ids) => geminiPick(ids) },
-    openrouter: process.env.OPENROUTER_API_KEY && { name: 'openrouter', key: process.env.OPENROUTER_API_KEY, base: 'https://openrouter.ai/api/v1', jsonMode: false, extraHeaders: { 'HTTP-Referer': process.env.SITE_URL || 'https://academycbt.vercel.app', 'X-Title': 'AcademyCBT' }, pick(ids, isImage, raw) { const pinned = envList('OPENROUTER_MODELS').filter((m) => ids.includes(m)); const free = (raw || []).filter((m) => /:free$/i.test(m.id) && !/(embed|moderation|guard)/i.test(m.id)); const ok = free.filter((m) => { const inp = (m.architecture && m.architecture.input_modalities) || ['text']; return isImage ? inp.includes('image') : inp.includes('text'); }).sort((a, b) => (b.context_length || 0) - (a.context_length || 0)).map((m) => m.id); return pinned.concat(ok.filter((id) => !pinned.includes(id))); } },
-    cloudflare: process.env.CLOUDFLARE_API_TOKEN && process.env.CLOUDFLARE_ACCOUNT_ID && { name: 'cloudflare', key: process.env.CLOUDFLARE_API_TOKEN, jsonMode: false, noList: true, base: `https://api.cloudflare.com/client/v4/accounts/${process.env.CLOUDFLARE_ACCOUNT_ID}/ai/v1`, pick(ids, isImage) { const pinned = envList('CLOUDFLARE_MODELS'); const dflt = isImage ? ['@cf/meta/llama-3.2-11b-vision-instruct', '@cf/meta/llama-4-scout-17b-16e-instruct'] : ['@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/meta/llama-3.1-8b-instruct']; return pinned.concat(dflt.filter((m) => !pinned.includes(m))); } }
+    groq: process.env.GROQ_API_KEY && { name: 'groq', key: process.env.GROQ_API_KEY, base: GROQ_BASE, pick(ids, isImage) { if (isImage) { const c = VISION_PREFERENCE.filter((m) => ids.includes(m)); ids.forEach((id) => { if (/vision|llava|llama-4|scout|maverick/i.test(id) && !c.includes(id)) c.push(id); }); return c; } const textModels = ids.filter((id) => !/vision|whisper|guard/i.test(id)); const c = TEXT_PREFERENCE.filter((m) => textModels.includes(m)); textModels.forEach((id) => { if (!c.includes(id)) c.push(id); }); return c; } },
+    gemini: process.env.GEMINI_API_KEY && { name: 'gemini', key: process.env.GEMINI_API_KEY, base: GEMINI_BASE, pick: (ids) => geminiPick(ids) },
+    openrouter: process.env.OPENROUTER_API_KEY && { name: 'openrouter', key: process.env.OPENROUTER_API_KEY, base: 'https://openrouter.ai/api/v1', extraHeaders: { 'HTTP-Referer': process.env.SITE_URL || 'https://academycbt.vercel.app', 'X-Title': 'AcademyCBT' }, pick(ids, isImage, raw) { const pinned = envList('OPENROUTER_MODELS').filter((m) => ids.includes(m)); const free = (raw || []).filter((m) => /:free$/i.test(m.id) && !/(embed|moderation|guard)/i.test(m.id)); const ok = free.filter((m) => { const inp = (m.architecture && m.architecture.input_modalities) || ['text']; return isImage ? inp.includes('image') : inp.includes('text'); }).sort((a, b) => (b.context_length || 0) - (a.context_length || 0)).map((m) => m.id); return pinned.concat(ok.filter((id) => !pinned.includes(id))); } },
+    cloudflare: process.env.CLOUDFLARE_API_TOKEN && process.env.CLOUDFLARE_ACCOUNT_ID && { name: 'cloudflare', key: process.env.CLOUDFLARE_API_TOKEN, noList: true, base: `https://api.cloudflare.com/client/v4/accounts/${process.env.CLOUDFLARE_ACCOUNT_ID}/ai/v1`, pick(ids, isImage) { const pinned = envList('CLOUDFLARE_MODELS'); const dflt = isImage ? ['@cf/meta/llama-3.2-11b-vision-instruct', '@cf/meta/llama-4-scout-17b-16e-instruct'] : ['@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/meta/llama-3.1-8b-instruct']; return pinned.concat(dflt.filter((m) => !pinned.includes(m))); } }
   };
   const order = String(process.env.PROVIDER_ORDER || 'groq,gemini,cloudflare,openrouter').split(',').map((x) => x.trim().toLowerCase());
   return order.map((n) => all[n]).filter(Boolean);
@@ -31,21 +32,10 @@ const modelCaches = {};
 
 function getClientIp(req) { const forwarded = req.headers['x-forwarded-for']; return forwarded ? forwarded.split(',')[0].trim() : req.socket.remoteAddress; }
 function rateLimited(ip) { const now = Date.now(); const list = (hits.get(ip) || []).filter((t) => now - t < RATE_WINDOW); if (list.length >= RATE_LIMIT) { hits.set(ip, list); return true; } list.push(now); hits.set(ip, list); return false; }
-
-async function getModels(p, fresh) { const c = modelCaches[p.name]; if (!fresh && c && c.list.length && Date.now() - c.at < 10 * 60e3) return c; const r = await fetch(`${p.base}/models`, { headers: { Authorization: `Bearer ${p.key}` } }); if (!r.ok) throw new Error(`Could not list ${p.name} models (HTTP ${r.status}).`); const j = await r.json(); const raw = j.data || []; const list = raw.map((m) => m.id); modelCaches[p.name] = { at: Date.now(), list, raw }; return modelCaches[p.name]; }
-
-function parseJsonLoose(content) {
-  try { return JSON.parse(content); } catch (e) { }
-  const match = String(content).match(/\{[\s\S]*\}/);
-  if (match) {
-    try { return JSON.parse(match[0]); } catch (e) { }
-    try { return JSON.parse(match[0].replace(/\\(?!["\\\/bfnrtu])/g, '\\\\')); } catch (e) { }
-  }
-  throw new Error('The AI returned an invalid response format.');
-}
+async function getModels(p, fresh) { const c = modelCaches[p.name]; if (!fresh && c && c.list.length && Date.now() - c.at < 10 * 60e3) return c; const r = await fetch(`${p.base}/models`, { headers: { Authorization: `Bearer ${p.key}` } }); if (!r.ok) throw new Error(`Could not list ${p.name} models`); const j = await r.json(); const raw = j.data || []; const list = raw.map((m) => m.id); modelCaches[p.name] = { at: Date.now(), list, raw }; return modelCaches[p.name]; }
 
 module.exports = async function handler(req, res) {
-  if (req.method !== 'POST') { res.setHeader('Allow', 'POST'); return res.status(405).json({ error: 'Method not allowed. Use POST.' }); }
+  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed. Use POST.' });
 
   try {
     const providers = buildProviders();
@@ -63,60 +53,47 @@ module.exports = async function handler(req, res) {
     images = images.filter((u) => typeof u === 'string' && u.indexOf('data:image/') === 0).slice(0, MAX_IMAGES);
     const isImage = body.isImage === true || images.length > 0;
 
-    if (isImage ? !images.length : !studentAnswer) return res.status(400).json({ error: isImage ? 'Image required.' : 'Answer required.' });
+    if (isImage ? !images.length : !studentAnswer) return res.status(400).json({ error: 'Required fields missing.' });
 
     let messages;
-
-    const mathInstructions = 'IMPORTANT: If you write any math, variables, or symbols, wrap the entire mathematical expression in \\( and \\). Escape every backslash so the JSON stays valid.';
+    const mathInstructions = 'IMPORTANT: If you write any math, wrap the entire mathematical expression in \\( and \\).';
     
     const hasRef = referenceAnswer && referenceAnswer.trim() !== '' && referenceAnswer.trim() !== 'General knowledge';
-    
     const refContext = hasRef 
-      ? `REFERENCE (model) ANSWER:\n"""${referenceAnswer}"""\n\n` 
-      : `QUESTION TEXT:\n"""${questionText || 'Unknown question'}"""\n\nNOTE: No specific reference answer was provided. Evaluate the student's answer based on whether it correctly solves the QUESTION TEXT above. You must provide a correct step-by-step solution for this exact question.\n\n`;
+      ? `REFERENCE ANSWER:\n"""${referenceAnswer}"""\n\n` 
+      : `QUESTION TEXT:\n"""${questionText || 'Unknown question'}"""\n\nNOTE: No reference answer provided. Solve the QUESTION TEXT step-by-step.\n\n`;
 
-    const tutoringInstructions = 
-      'INSTRUCTIONS FOR FEEDBACK:\n' +
-      '1. Identify the student\'s mistake. If the student wrote a completely unrelated answer, explicitly state this and award 0 marks.\n' +
-      '2. You MUST provide the CORRECT STEP-BY-STEP SOLUTION for the question asked. Write out the formulas and the final answer clearly.\n' +
-      '3. Explain the missing concepts.\n' +
-      '4. Format with clear headings: "Error:", "Correct Solution:", "Explanation:".';
+    // WE CHANGED THE OUTPUT FORMAT HERE FOR STREAMING
+    const formatInstructions = 
+      'Respond in EXACTLY this format (no JSON, no markdown code blocks):\n' +
+      'SCORE: <number>\n' +
+      'TRANSCRIPTION: <what the student wrote, or NONE if text>\n' +
+      'FEEDBACK:\n<your detailed, step-by-step feedback here. Act as a tutor.>';
 
     if (isImage) {
       const many = images.length > 1;
       const prompt =
         'You are a fair but rigorous examiner and tutor.\n' +
-        (many ? `The ${images.length} attached images are consecutive pages of a student's HANDWRITTEN answer. Read them in order as one answer.\n` : 'The attached image contains a student\'s HANDWRITTEN answer.\n') +
-        'Step 1: transcribe the handwriting as accurately as you can.\n' +
-        'Step 2: grade the transcribed answer.\n\n' +
-        refContext +
-        `Award a score between 0 and ${maxMarks} (decimals allowed).\n\n` +
-        tutoringInstructions + '\n\n' +
-        'Respond with ONLY a JSON object of the form:\n' +
-        '{"score": <number>, "reason": "<detailed feedback>", "transcription": "<what the student wrote>"}\n' +
-        mathInstructions;
+        (many ? `The ${images.length} attached images are consecutive pages. Read them in order.\n` : 'The attached image contains a student\'s HANDWRITTEN answer.\n') +
+        'Step 1: transcribe the handwriting.\nStep 2: grade the answer.\n\n' + refContext +
+        `Award a score between 0 and ${maxMarks}.\n\n` + formatInstructions + '\n' + mathInstructions;
 
       messages = [{ role: 'user', content: [{ type: 'text', text: prompt }].concat(images.map((url) => ({ type: 'image_url', image_url: { url } }))) }];
     } else {
       const prompt =
-        'You are a fair but rigorous examiner and tutor marking a theory question.\n\n' +
-        refContext +
+        'You are a fair but rigorous examiner and tutor marking a theory question.\n\n' + refContext +
         `STUDENT ANSWER:\n"""${studentAnswer}"""\n\n` +
-        `Award a score between 0 and ${maxMarks} (decimals allowed).\n\n` +
-        tutoringInstructions + '\n\n' +
-        'Respond with ONLY a JSON object of the form:\n' +
-        '{"score": <number>, "reason": "<detailed feedback>"}\n' +
-        mathInstructions;
+        `Award a score between 0 and ${maxMarks}.\n\n` + formatInstructions + '\n' + mathInstructions;
 
       messages = [{ role: 'user', content: prompt }];
     }
 
     const started = Date.now();
-    const budget = (Number(process.env.MAX_SECONDS) || 25) * 1000;
-    let parsed = null;
+    const budget = 25000;
+    let streamSuccess = false;
     let lastError = 'The AI Brain is currently offline.';
-    
-    for (let pi = 0; pi < providers.length && !parsed; pi++) {
+
+    for (let pi = 0; pi < providers.length && !streamSuccess; pi++) {
       const p = providers[pi];
       if (Date.now() - started > budget) break;
       let candidates = [];
@@ -125,51 +102,76 @@ module.exports = async function handler(req, res) {
         else { const m = await getModels(p); candidates = p.pick(m.list, isImage, m.raw); }
       } catch (e) { lastError = e.message; continue; }
       
-      candidates = candidates.slice(0, 3);
-      for (let i = 0; i < candidates.length && !parsed; i++) {
+      candidates = candidates.slice(0, 2); // Try max 2 models per provider for streaming to save time
+      
+      for (let i = 0; i < candidates.length && !streamSuccess; i++) {
         if (Date.now() - started > budget) break;
         try {
-          const payload = { model: candidates[i], messages, max_tokens: isImage ? 1600 : 1200, temperature: 0.2 };
-          if (p.jsonMode) payload.response_format = { type: 'json_object' };
+          const payload = { model: candidates[i], messages, max_tokens: isImage ? 1600 : 1200, temperature: 0.2, stream: true };
+          
           const ctl = new AbortController();
           const timer = setTimeout(() => ctl.abort(), 20000); 
-          let completionRes;
-          try {
-            completionRes = await fetch(`${p.base}/chat/completions`, {
-              method: 'POST', signal: ctl.signal,
-              headers: Object.assign({ Authorization: `Bearer ${p.key}`, 'Content-Type': 'application/json' }, p.extraHeaders || {}),
-              body: JSON.stringify(payload)
-            });
-          } finally { clearTimeout(timer); }
           
+          const completionRes = await fetch(`${p.base}/chat/completions`, {
+            method: 'POST', signal: ctl.signal,
+            headers: Object.assign({ Authorization: `Bearer ${p.key}`, 'Content-Type': 'application/json' }, p.extraHeaders || {}),
+            body: JSON.stringify(payload)
+          });
+
           if (!completionRes.ok) {
-            let detail = '';
-            try { const j = await completionRes.json(); detail = (j.error && j.error.message) || (j[0] && j[0].error && j[0].error.message) || ''; } catch (e) { }
-            if (modelCaches[p.name]) modelCaches[p.name].at = 0; 
-            throw new Error(`${p.name} request failed (HTTP ${completionRes.status})${detail ? ': ' + detail : ''}`);
+            clearTimeout(timer);
+            throw new Error(`Failed (HTTP ${completionRes.status})`);
+          }
+
+          // SETUP STREAMING HEADERS FOR THE FRONTEND
+          res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+          res.setHeader('Cache-Control', 'no-cache');
+          res.setHeader('Connection', 'keep-alive');
+          
+          const reader = completionRes.body.getReader();
+          const decoder = new TextDecoder('utf-8');
+          let buffer = '';
+
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            
+            buffer += decoder.decode(value, { stream: true });
+            let lines = buffer.split('\n');
+            buffer = lines.pop(); // Keep the incomplete last line in the buffer
+
+            for (const line of lines) {
+              if (line.trim() === '') continue;
+              if (line.trim() === 'data: [DONE]') continue;
+              
+              if (line.startsWith('data: ')) {
+                try {
+                  const data = JSON.parse(line.slice(6));
+                  const content = data.choices[0].delta.content || '';
+                  if (content) res.write(content); // Send the text chunk to the frontend immediately!
+                } catch (e) {
+                  // Ignore parse errors on partial chunks
+                }
+              }
+            }
           }
           
-          const completion = await completionRes.json();
-          const content = completion.choices && completion.choices[0] && completion.choices[0].message ? completion.choices[0].message.content : '';
-          parsed = parseJsonLoose(content);
+          res.end();
+          clearTimeout(timer);
+          streamSuccess = true;
+          return; // Exit function successfully since we streamed
+
         } catch (e) {
           lastError = e.message || lastError;
         }
       }
     }
     
-    if (!parsed) throw new Error(lastError);
+    if (!streamSuccess) throw new Error(lastError);
 
-    let score = Number(parsed.score);
-    if (!isFinite(score)) score = 0;
-    score = Math.max(0, Math.min(maxMarks, score));
-
-    return res.status(200).json({
-      score: score,
-      reason: String(parsed.reason || ''),
-      transcription: isImage ? String(parsed.transcription || '') : null
-    });
   } catch (error) {
-    return res.status(500).json({ error: error.message || 'The AI Brain is currently offline.' });
+    if (!res.headersSent) {
+      return res.status(500).json({ error: error.message || 'The AI Brain is currently offline.' });
+    }
   }
 };
