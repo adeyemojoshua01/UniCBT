@@ -369,11 +369,8 @@
 
   /* ============================================================
      CUSTOM IMAGE PICKER (Camera + Gallery)
-     Intercepts the native file input and shows a custom modal
-     so the user can explicitly choose between Camera and Gallery.
      ============================================================ */
   (function addCustomImagePicker() {
-    // 1. Create Modal
     var modal = document.createElement('div');
     modal.id = 'atlas-image-picker-modal';
     modal.style.cssText = 'display:none; position:fixed; inset:0; z-index:10000; background:rgba(0,0,0,0.7); align-items:center; justify-content:center; backdrop-filter: blur(4px);';
@@ -387,7 +384,6 @@
     `;
     document.body.appendChild(modal);
 
-    // 2. Create Hidden Inputs
     var camInput = document.createElement('input');
     camInput.type = 'file';
     camInput.accept = 'image/*';
@@ -403,55 +399,56 @@
 
     var activeQId = null;
 
-    // 3. Intercept clicks on native file inputs
     document.addEventListener('click', function(e) {
-      var input = null;
+      var fileInput = e.target.tagName === 'INPUT' && e.target.type === 'file' ? e.target : null;
       
-      if (e.target.tagName === 'INPUT' && e.target.type === 'file') {
-        input = e.target;
-      } else if (e.target.tagName === 'LABEL' && e.target.htmlFor) {
-        var target = document.getElementById(e.target.htmlFor);
-        if (target && target.type === 'file') input = target;
-      } else {
-        var closestContainer = e.target.closest('div');
-        if (closestContainer && closestContainer.querySelector('input[type="file"]')) {
-          input = closestContainer.querySelector('input[type="file"]');
+      if (!fileInput) {
+        var container = e.target.closest('label, div[onclick], button[onclick]');
+        if (container) {
+          if (container.tagName === 'LABEL' && container.htmlFor) {
+            var target = document.getElementById(container.htmlFor);
+            if (target && target.type === 'file') fileInput = target;
+          } else {
+            var nested = container.querySelector('input[type="file"]');
+            if (nested) fileInput = nested;
+          }
         }
       }
 
-      if (input && !input.id.startsWith('atlas-') && input.accept === 'image/*') {
-        var match = (input.id && input.id.match(/-(\d+)$/)) || 
-                    (input.getAttribute('onchange') && input.getAttribute('onchange').match(/\((\d+)/));
-        
-        if (match) {
+      if (fileInput && !fileInput.id.startsWith('atlas-') && fileInput.accept === 'image/*') {
+        var qId = null;
+        var matchId = fileInput.id.match(/(\d+)/);
+        var matchOnchange = (fileInput.getAttribute('onchange') || '').match(/(\d+)/);
+        var matchOnclick = (fileInput.getAttribute('onclick') || '').match(/(\d+)/);
+        var parentOnclick = (fileInput.closest('[onclick]') && fileInput.closest('[onclick]').getAttribute('onclick')) || '';
+        var matchParent = parentOnclick.match(/(\d+)/);
+
+        if (matchId) qId = matchId[1];
+        else if (matchOnchange) qId = matchOnchange[1];
+        else if (matchOnclick) qId = matchOnclick[1];
+        else if (matchParent) qId = matchParent[1];
+
+        if (qId) {
           e.preventDefault();
           e.stopPropagation();
           
-          activeQId = match[1];
+          activeQId = qId;
           modal.style.display = 'flex';
 
-          document.getElementById('atlas-cam-btn').onclick = function() {
-            modal.style.display = 'none';
-            camInput.click();
-          };
-          document.getElementById('atlas-gal-btn').onclick = function() {
-            modal.style.display = 'none';
-            galInput.click();
-          };
-          document.getElementById('atlas-cancel-btn').onclick = function() {
-            modal.style.display = 'none';
-          };
+          document.getElementById('atlas-cam-btn').onclick = function() { modal.style.display = 'none'; camInput.click(); };
+          document.getElementById('atlas-gal-btn').onclick = function() { modal.style.display = 'none'; galInput.click(); };
+          document.getElementById('atlas-cancel-btn').onclick = function() { modal.style.display = 'none'; };
         }
       }
-    }, true); // Use capture phase to intercept before default action
+    }, true);
 
-    // 4. Handle file selection from our custom buttons
     function handleFile(input) {
       if (!input.files || !input.files[0] || activeQId === null) return;
-      var tempInput = document.createElement('input');
-      tempInput.files = input.files;
+      
+      // Pass the input directly to the existing app function.
+      // The app will read the file, compress it, and show it on the screen.
       if (window.app && typeof window.app.previewTheoryImage === 'function') {
-         window.app.previewTheoryImage(activeQId, tempInput);
+         window.app.previewTheoryImage(activeQId, input);
       }
       input.value = '';
     }
