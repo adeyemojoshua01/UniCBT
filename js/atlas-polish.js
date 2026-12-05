@@ -121,7 +121,6 @@
   }
 
   /* ---------- installable app / offline / update bar ---------- */
-  /* (showUpdateBar is defined just below) */
   function showUpdateBar(worker) {
     if (document.getElementById('atlas-update')) return;
     var bar = document.createElement('div');
@@ -132,12 +131,12 @@
     btns[1].onclick = function () { bar.remove(); };
     document.body.appendChild(bar);
   }
-  /* ---------- AUTO update detection (no version number to change) ----------
+  
+  /* ---------- AUTO update detection ----------
      Fingerprints your site files each time the app is opened. If any file changes
-     while someone is using the app, the "new version ready" bar appears by itself.
-     Add or remove file paths below to match your site (data / question-bank files too). */
+     while someone is using the app, the "new version ready" bar appears by itself. */
   var WATCH = ['index.html', 'css/style.css', 'css/theme-aurora.css', 'css/study-features.css', 'css/theme-atlas.css',
-    'js/app-core.js', 'js/app-exam.js', 'js/app-ai.js', 'js/app-results.js', 'js/explanation-viewer.js', 'js/navigation.js', 'js/init.js', 'js/atlas-polish.js', 'js/auth.js', 'js/firebase-config.js', 'js/sync.js'];
+    'js/app-core.js', 'js/app-exam.js', 'js/app-ai.js', 'js/app-results.js', 'js/explanation-viewer.js', 'js/navigation.js', 'js/init.js', 'js/atlas-polish.js'];
   var loadedFp = null, lastCheck = 0;
   function hash(str) { var h = 5381; for (var i = 0; i < str.length; i++) { h = ((h << 5) + h + str.charCodeAt(i)) | 0; } return (h >>> 0).toString(36); }
   function fingerprint() {
