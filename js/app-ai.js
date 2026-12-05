@@ -1,181 +1,448 @@
-// POST /api/ai-brain  — AI proxy with Streaming
-const GROQ_BASE = 'https://api.groq.com/openai/v1';
-const MAX_IMAGES = 3;
-const MAX_TEXT = 8000;
-const RATE_LIMIT = 40;            
-const RATE_WINDOW = 10 * 60e3;    
+/* ============================================================
+   app-ai.js — submission, AI theory grading (Live Streaming)
+   ============================================================ */
+(function () {
+  'use strict';
 
-const VISION_PREFERENCE = ['qwen/qwen3.8-27b', 'meta-models/muse-spark-open', 'meta-llama/llama-4-maverick-17b-128e-instruct', 'meta-llama/llama-4-scout-17b-16e-instruct'];
-const TEXT_PREFERENCE = ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant', 'mixtral-8x7b-32768', 'gemma2-9b-it'];
+  var MAX_PAGES = 3;
 
-const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta/openai';
-function geminiPick(ids) {
-  const clean = ids.map((id) => id.replace(/^models\//, '')).filter((id) => /^gemini-/i.test(id) && !/(tts|image|live|embed|audio|thinking|robotics|computer)/i.test(id));
-  const score = (id) => (/flash/i.test(id) ? 0 : 1) + (/lite/i.test(id) ? 0.5 : 0);
-  return clean.sort((a, b) => score(a) - score(b) || (a < b ? 1 : -1));
-}
-function envList(name) { return String(process.env[name] || '').split(',').map((x) => x.trim()).filter(Boolean); }
+  function pagesOf(v) { return (typeof v === 'string' && v.indexOf('data:image') === 0) ? v.split('\n').filter(Boolean) : []; }
+  window.CBT_PAGES = pagesOf;
 
-function buildProviders() {
-  const all = {
-    groq: process.env.GROQ_API_KEY && { name: 'groq', key: process.env.GROQ_API_KEY, base: GROQ_BASE, pick(ids, isImage) { if (isImage) { const c = VISION_PREFERENCE.filter((m) => ids.includes(m)); ids.forEach((id) => { if (/vision|llava|llama-4|scout|maverick/i.test(id) && !c.includes(id)) c.push(id); }); return c; } const textModels = ids.filter((id) => !/vision|whisper|guard/i.test(id)); const c = TEXT_PREFERENCE.filter((m) => textModels.includes(m)); textModels.forEach((id) => { if (!c.includes(id)) c.push(id); }); return c; } },
-    gemini: process.env.GEMINI_API_KEY && { name: 'gemini', key: process.env.GEMINI_API_KEY, base: GEMINI_BASE, pick: (ids) => geminiPick(ids) },
-    openrouter: process.env.OPENROUTER_API_KEY && { name: 'openrouter', key: process.env.OPENROUTER_API_KEY, base: 'https://openrouter.ai/api/v1', extraHeaders: { 'HTTP-Referer': process.env.SITE_URL || 'https://academycbt.vercel.app', 'X-Title': 'AcademyCBT' }, pick(ids, isImage, raw) { const pinned = envList('OPENROUTER_MODELS').filter((m) => ids.includes(m)); const free = (raw || []).filter((m) => /:free$/i.test(m.id) && !/(embed|moderation|guard)/i.test(m.id)); const ok = free.filter((m) => { const inp = (m.architecture && m.architecture.input_modalities) || ['text']; return isImage ? inp.includes('image') : inp.includes('text'); }).sort((a, b) => (b.context_length || 0) - (a.context_length || 0)).map((m) => m.id); return pinned.concat(ok.filter((id) => !pinned.includes(id))); } },
-    cloudflare: process.env.CLOUDFLARE_API_TOKEN && process.env.CLOUDFLARE_ACCOUNT_ID && { name: 'cloudflare', key: process.env.CLOUDFLARE_API_TOKEN, noList: true, base: `https://api.cloudflare.com/client/v4/accounts/${process.env.CLOUDFLARE_ACCOUNT_ID}/ai/v1`, pick(ids, isImage) { const pinned = envList('CLOUDFLARE_MODELS'); const dflt = isImage ? ['@cf/meta/llama-3.2-11b-vision-instruct', '@cf/meta/llama-4-scout-17b-16e-instruct'] : ['@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/meta/llama-3.1-8b-instruct']; return pinned.concat(dflt.filter((m) => !pinned.includes(m))); } }
-  };
-  const order = String(process.env.PROVIDER_ORDER || 'groq,gemini,cloudflare,openrouter').split(',').map((x) => x.trim().toLowerCase());
-  return order.map((n) => all[n]).filter(Boolean);
-}
+  // This ensures we are always working with a fresh array for the current question
+  function draftFor(app, qId) {
+    if (app._pageDraftOwner !== app.data.questions) { 
+      app._pageDraft = {}; 
+      app._pageDraftOwner = app.data.questions; 
+    } 
+    if (!app._pageDraft[qId]) {
+      app._pageDraft[qId] = pagesOf(app.data.userAnswers[qId]);
+    }
+    return app._pageDraft[qId];
+  }
 
-const hits = new Map();         
-const modelCaches = {};         
+  function readFileAsDataURL(file) {
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onload = function (e) { resolve(e.target.result); };
+      reader.onerror = function () { reject(reader.error || new Error('File read failed')); };
+      reader.readAsDataURL(file);
+    });
+  }
 
-function getClientIp(req) { const forwarded = req.headers['x-forwarded-for']; return forwarded ? forwarded.split(',')[0].trim() : req.socket.remoteAddress; }
-function rateLimited(ip) { const now = Date.now(); const list = (hits.get(ip) || []).filter((t) => now - t < RATE_WINDOW); if (list.length >= RATE_LIMIT) { hits.set(ip, list); return true; } list.push(now); hits.set(ip, list); return false; }
-async function getModels(p, fresh) { const c = modelCaches[p.name]; if (!fresh && c && c.list.length && Date.now() - c.at < 10 * 60e3) return c; const r = await fetch(`${p.base}/models`, { headers: { Authorization: `Bearer ${p.key}` } }); if (!r.ok) throw new Error(`Could not list ${p.name} models`); const j = await r.json(); const raw = j.data || []; const list = raw.map((m) => m.id); modelCaches[p.name] = { at: Date.now(), list, raw }; return modelCaches[p.name]; }
+  function formatMathForMathJax(str) {
+    if (typeof str !== 'string') return str;
+    str = str.replace(/\\\s+\(/g, '\\(').replace(/\\\s+\)/g, '\\)').replace(/\\\s+\[/g, '\\[').replace(/\\\s+\]/g, '\\]');
+    str = str.replace(/\$\$([\s\S]*?)\$\$/g, '\\[$1\\]').replace(/\$([^\$]+?)\$/g, '\\($1\\)');
+    return str.split('\n').map(function(line) {
+      var trimmed = line.trim();
+      if (!trimmed) return line;
+      if (line.indexOf('\\(') !== -1 || line.indexOf('\\[') !== -1 || line.indexOf('$$') !== -1) return line;
+      var hasLatex = /\\[a-zA-Z]+/.test(line);
+      var hasMathSymbols = /[\^_]|[=<>]|\b(sin|cos|tan|csc|sec|cot|log|ln)\b/i.test(line);
+      if (hasLatex || hasMathSymbols) {
+        var listMatch = line.match(/^(\d+\.\s+|[a-z]\)\s+|[-*]\s+)(.*)/i);
+        if (listMatch) return listMatch[1] + '\\( ' + listMatch[2].trim() + ' \\)';
+        return '\\( ' + line.trim() + ' \\)';
+      }
+      return line;
+    }).join('\n');
+  }
 
-module.exports = async function handler(req, res) {
-  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed. Use POST.' });
-
-  try {
-    const providers = buildProviders();
-    if (!providers.length) return res.status(500).json({ error: 'No AI provider key configured.' });
-
-    const clientIp = getClientIp(req);
-    if (rateLimited(clientIp)) return res.status(429).json({ error: 'Too many grading requests. Please wait a few minutes.' });
-
-    const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
-    const { referenceAnswer, questionText } = body;
-    const maxMarks = Number(body.maxMarks) || 10;
-    const studentAnswer = String(body.studentAnswer || '').slice(0, MAX_TEXT);
-
-    let images = Array.isArray(body.images) ? body.images : (body.imageBase64 ? [body.imageBase64] : []);
-    images = images.filter((u) => typeof u === 'string' && u.indexOf('data:image/') === 0).slice(0, MAX_IMAGES);
-    const isImage = body.isImage === true || images.length > 0;
-
-    if (isImage ? !images.length : !studentAnswer) return res.status(400).json({ error: 'Required fields missing.' });
-
-    let messages;
-    const mathInstructions = 'IMPORTANT: If you write any math, wrap the entire mathematical expression in \\( and \\).';
+  async function streamAIBrain(payload, onChunk) {
+    var res = await fetch('/api/ai-brain', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
     
-    const hasRef = referenceAnswer && referenceAnswer.trim() !== '' && referenceAnswer.trim() !== 'General knowledge';
-    const refContext = hasRef 
-      ? `REFERENCE ANSWER:\n"""${referenceAnswer}"""\n\n` 
-      : `QUESTION TEXT:\n"""${questionText || 'Unknown question'}"""\n\nNOTE: No reference answer provided. Solve the QUESTION TEXT step-by-step.\n\n`;
-
-    // NEW STRICT MATH INSTRUCTIONS FOR THE AI
-    const strictMathPrompt = 
-      'CRITICAL GRADING RULES:\n' +
-      '1. Mathematics allows for multiple equivalent forms. If the student\'s final answer is mathematically equal to the correct answer (e.g., using a trigonometric identity), you MUST award full marks. Do NOT deduct marks just because they used a different method or identity.\n' +
-      '2. When transcribing the student\'s handwriting, pay extremely close attention to exponents and powers (e.g., sin(theta) vs sin^2(theta)). Do not assume a power is there if it is not clearly written.\n' +
-      '3. Before you say an answer is incorrect, verify the student\'s algebra step-by-step. If you substitute their answer back into the equation and it balances, it is correct.\n';
-
-    const formatInstructions = 
-      'Respond in EXACTLY this format (no JSON, no markdown code blocks):\n' +
-      'SCORE: <number>\n' +
-      'TRANSCRIPTION: <what the student wrote, or NONE if text>\n' +
-      'FEEDBACK:\n<your detailed, step-by-step feedback here. Act as a tutor.>';
-
-    if (isImage) {
-      const many = images.length > 1;
-      const prompt =
-        'You are a fair but rigorous examiner and tutor.\n' +
-        strictMathPrompt + '\n' +
-        (many ? `The ${images.length} attached images are consecutive pages. Read them in order.\n` : 'The attached image contains a student\'s HANDWRITTEN answer.\n') +
-        'Step 1: transcribe the handwriting accurately.\nStep 2: grade the answer.\n\n' + refContext +
-        `Award a score between 0 and ${maxMarks}.\n\n` + formatInstructions + '\n' + mathInstructions;
-
-      messages = [{ role: 'user', content: [{ type: 'text', text: prompt }].concat(images.map((url) => ({ type: 'image_url', image_url: { url } }))) }];
-    } else {
-      const prompt =
-        'You are a fair but rigorous examiner and tutor marking a theory question.\n' +
-        strictMathPrompt + '\n\n' + refContext +
-        `STUDENT ANSWER:\n"""${studentAnswer}"""\n\n` +
-        `Award a score between 0 and ${maxMarks}.\n\n` + formatInstructions + '\n' + mathInstructions;
-
-      messages = [{ role: 'user', content: prompt }];
+    if (!res.ok) {
+      const contentType = res.headers.get('content-type') || '';
+      if (contentType.indexOf('application/json') !== -1) {
+        const errData = await res.json();
+        throw new Error(errData.error || 'AI service error');
+      }
+      throw new Error('AI service responded with ' + res.status);
     }
 
-    const started = Date.now();
-    const budget = 25000;
-    let streamSuccess = false;
-    let lastError = 'The AI Brain is currently offline.';
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder('utf-8');
+    let fullText = '';
 
-    for (let pi = 0; pi < providers.length && !streamSuccess; pi++) {
-      const p = providers[pi];
-      if (Date.now() - started > budget) break;
-      let candidates = [];
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const chunk = decoder.decode(value, { stream: true });
+      fullText += chunk;
+      if (onChunk) onChunk(chunk);
+    }
+    return fullText;
+  }
+
+  function parseStreamedText(text) {
+    let score = 0, transcription = '', feedback = text;
+    const scoreMatch = text.match(/SCORE:\s*([\d.]+)/i);
+    if (scoreMatch) score = Number(scoreMatch[1]);
+    
+    const transMatch = text.match(/TRANSCRIPTION:\s*([\s\S]*?)(?=FEEDBACK:|$)/i);
+    if (transMatch) transcription = transMatch[1].replace(/NONE/i, '').trim();
+
+    const feedMatch = text.match(/FEEDBACK:\s*([\s\S]*)/i);
+    if (feedMatch) feedback = feedMatch[1].trim();
+
+    return { score, transcription, feedback: formatMathForMathJax(feedback) };
+  }
+
+  var aiMethods = {
+    submitTest: async function () {
+      if (this._submitting) return;
+      this._submitting = true;
+      if (this.data.timer) { clearInterval(this.data.timer); this.data.timer = null; }
+      this.stopTimer();
+      this.clearExamState();
+      var self = this;
+      var d = this.data;
+
       try {
-        if (p.noList) candidates = p.pick([], isImage, []);
-        else { const m = await getModels(p); candidates = p.pick(m.list, isImage, m.raw); }
-      } catch (e) { lastError = e.message; continue; }
-      
-      candidates = candidates.slice(0, 2); 
-      
-      for (let i = 0; i < candidates.length && !streamSuccess; i++) {
-        if (Date.now() - started > budget) break;
-        try {
-          const payload = { model: candidates[i], messages, max_tokens: isImage ? 1600 : 1200, temperature: 0.1, stream: true }; // Lowered temp to 0.1 for strict math
-          
-          const ctl = new AbortController();
-          const timer = setTimeout(() => ctl.abort(), 20000); 
-          
-          const completionRes = await fetch(`${p.base}/chat/completions`, {
-            method: 'POST', signal: ctl.signal,
-            headers: Object.assign({ Authorization: `Bearer ${p.key}`, 'Content-Type': 'application/json' }, p.extraHeaders || {}),
-            body: JSON.stringify(payload)
-          });
+        for (var i = 0; i < d.questions.length; i++) {
+          var q = d.questions[i];
+          if (q.type !== 'theory') continue;
+          if (d.answerRevealed[q.id]) continue;
+          var userAns = d.userAnswers[q.id] !== undefined ? d.userAnswers[q.id] : d.userAnswers[String(q.id)];
+          if (userAns === undefined || userAns === null || String(userAns).trim() === '') continue;
 
-          if (!completionRes.ok) {
-            clearTimeout(timer);
-            throw new Error(`Failed (HTTP ${completionRes.status})`);
-          }
+          var isImage = String(userAns).indexOf('data:image') === 0;
+          var maxMarks = q.maxMarks || 10;
+          var reference = q.explanation || q.correct || ''; 
 
-          res.setHeader('Content-Type', 'text/plain; charset=utf-8');
-          res.setHeader('Cache-Control', 'no-cache');
-          res.setHeader('Connection', 'keep-alive');
-          
-          const reader = completionRes.body.getReader();
-          const decoder = new TextDecoder('utf-8');
-          let buffer = '';
+          var payload = isImage
+            ? { images: String(userAns).split('\n').filter(Boolean).slice(0, MAX_PAGES), referenceAnswer: reference, maxMarks: maxMarks, isImage: true, questionText: q.question || q.text || '' }
+            : { studentAnswer: userAns, referenceAnswer: reference, maxMarks: maxMarks, questionText: q.question || q.text || '' };
 
-          while (true) {
-            const { done, value } = await reader.read();
-            if (done) break;
+          try {
+            var rawText = await streamAIBrain(payload, null); 
+            var parsed = parseStreamedText(rawText);
+            var score = Math.max(0, Math.min(maxMarks, parsed.score));
             
-            buffer += decoder.decode(value, { stream: true });
-            let lines = buffer.split('\n');
-            buffer = lines.pop(); 
-
-            for (const line of lines) {
-              if (line.trim() === '') continue;
-              if (line.trim() === 'data: [DONE]') continue;
-              
-              if (line.startsWith('data: ')) {
-                try {
-                  const data = JSON.parse(line.slice(6));
-                  const content = data.choices[0].delta.content || '';
-                  if (content) res.write(content);
-                } catch (e) { /* Ignore */ }
-              }
-            }
+            d.answerRevealed[q.id] = {
+              isCorrect: score >= maxMarks * 0.4,
+              score: score,
+              explanation: 'Model Answer:\n\n"' + (reference || 'Evaluated based on standard principles') + '"\n\nAI Feedback: ' + parsed.feedback +
+                (isImage ? '\n\nAI Transcription: "' + (parsed.transcription || 'N/A') + '"' : '')
+            };
+          } catch (err) {
+            d.answerRevealed[q.id] = { isCorrect: false, score: 0, explanation: 'Could not grade this answer automatically. Error: ' + err.message };
           }
-          
-          res.end();
-          clearTimeout(timer);
-          streamSuccess = true;
-          return;
-        } catch (e) {
-          lastError = e.message || lastError;
         }
+
+        var scoreCount = 0;
+        var details = [];
+        d.questions.forEach(function (q) {
+          var userAns = d.userAnswers[q.id] !== undefined ? d.userAnswers[q.id] : d.userAnswers[String(q.id)];
+          var revealed = d.answerRevealed[q.id];
+          var isCorrect = false;
+          var correctAnswer = q.correct;
+
+          if (q.type === 'theory') {
+            isCorrect = !!(revealed && revealed.score !== undefined && revealed.score >= (q.maxMarks || 10) / 2);
+            correctAnswer = 'AI Grade: ' + ((revealed && revealed.score !== undefined) ? revealed.score : 0) + '/' + (q.maxMarks || 10);
+          } else if (q.type === 'objective') {
+            isCorrect = String(userAns || '').toUpperCase() === String(q.correct || '').toUpperCase();
+          } else {
+            isCorrect = String(userAns || '').trim().toLowerCase() === String(q.correct || '').trim().toLowerCase();
+          }
+
+          if (isCorrect) scoreCount++;
+          details.push({
+            question: q,
+            userAnswer: (userAns !== undefined && userAns !== null && String(userAns).trim() !== '') ? userAns : 'Not Answered',
+            correctAnswer: correctAnswer,
+            isCorrect: isCorrect,
+            questionType: q.type,
+            options: q.options || null,
+            explanation: (revealed && revealed.explanation) ? revealed.explanation : q.explanation
+          });
+        });
+
+        var total = d.questions.length;
+        var percentage = total ? Math.round((scoreCount / total) * 100) : 0;
+        var subject = self.currentSubject();
+        var result = {
+          name: d.candidateName,
+          subjectName: subject ? subject.name : 'Exam',
+          score: scoreCount,
+          total: total,
+          percentage: percentage,
+          date: new Date().toISOString(),
+          examMode: d.examMode,
+          details: details
+        };
+
+        d.lastResults = result;
+        d.results.push(result);
+        self.saveResults();
+        d.mode = 'result';
+        document.body.style.overflow = '';
+        document.documentElement.style.overflow = '';
+        self.showSimplifiedResult(scoreCount, total, percentage);
+      } finally {
+        this._submitting = false;
+      }
+    },
+
+    submitTheoryText: async function (qId) {
+      var self = this;
+      var q = this.data.questions.find(function (x) { return x.id === qId; });
+      if (!q) return;
+      var input = document.getElementById('theory-text-input-' + qId);
+      var answer = input ? input.value : (this.data.userAnswers[qId] || '');
+      if (!answer || !String(answer).trim()) {
+        this.toast('Please type an answer first.', 'error');
+        return;
+      }
+      this.data.userAnswers[qId] = answer;
+      this.cacheTheoryDraft(qId, answer);
+      this.saveExamState();
+
+      if (this.data.examMode !== 'study') {
+        this.toast('Answer saved', 'success');
+        return;
+      }
+
+      var btn = document.getElementById('theory-text-btn-' + qId);
+      var originalHTML = btn ? btn.innerHTML : '';
+      
+      if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> AI is typing...'; }
+      
+      var liveBox = document.getElementById('ai-live-stream-' + qId);
+      if (!liveBox) {
+        liveBox = document.createElement('div');
+        liveBox.id = 'ai-live-stream-' + qId;
+        liveBox.style.cssText = 'margin-top: 15px; padding: 15px; background: rgba(0,0,0,0.2); border-radius: 12px; font-family: monospace; white-space: pre-wrap; max-height: 300px; overflow-y: auto; border-left: 3px solid var(--gold, #d9b24c);';
+        btn.parentNode.insertBefore(liveBox, btn.nextSibling);
+      }
+      liveBox.innerHTML = '<span class="blink-cursor">▋</span>';
+      
+      var reference = q.explanation || q.correct || '';
+      var maxMarks = q.maxMarks || 10;
+      
+      try {
+        var rawText = await streamAIBrain(
+          { studentAnswer: answer, referenceAnswer: reference, maxMarks: maxMarks, questionText: q.question || q.text || '' },
+          function(chunk) {
+            var cursor = liveBox.querySelector('.blink-cursor');
+            if (cursor) cursor.remove();
+            liveBox.innerText += chunk;
+            var newCursor = document.createElement('span');
+            newCursor.className = 'blink-cursor';
+            newCursor.innerText = '▋';
+            liveBox.appendChild(newCursor);
+            liveBox.scrollTop = liveBox.scrollHeight; 
+          }
+        );
+
+        var parsed = parseStreamedText(rawText);
+        var score = Math.max(0, Math.min(maxMarks, parsed.score));
+
+        this.data.answerRevealed[qId] = {
+          isCorrect: score >= maxMarks * 0.4,
+          score: score,
+          explanation: 'Model Answer:\n\n"' + (reference || 'Evaluated based on standard principles') + '"\n\nAI Feedback: ' + parsed.feedback
+        };
+        this.saveExamState();
+        
+        if (liveBox) liveBox.remove(); 
+        this.toast('AI grading complete: ' + score + '/' + maxMarks, 'success');
+        this.renderQuestion(); 
+        
+      } catch (err) {
+        if (liveBox) liveBox.remove();
+        if (btn) { btn.disabled = false; btn.innerHTML = originalHTML; }
+        this.toast('Grading failed: ' + err.message, 'error');
+      }
+    },
+
+    paintTheoryPages: function (qId) {
+      var box = document.getElementById('theory-image-preview-container-' + qId);
+      if (!box) return;
+      var pages = draftFor(this, qId);
+      box.classList.toggle('hidden', !pages.length);
+      box.innerHTML = '<div class="atlas-pages">' + pages.map(function (src, i) {
+        return '<div class="atlas-page"><img src="' + src + '" alt="Page ' + (i + 1) + '">' +
+          '<span class="atlas-page-n">' + (i + 1) + '</span>' +
+          '<button type="button" class="atlas-page-x" aria-label="Remove page ' + (i + 1) + '" onclick="app.removeTheoryPage(' + qId + ',' + i + ')">&times;</button></div>';
+      }).join('') + '</div>' +
+        '<div class="atlas-pages-count">' + pages.length + ' of ' + MAX_PAGES + ' pages' +
+        (pages.length && pages.length < MAX_PAGES ? ' · tap the photo box again to add the next page' : '') + '</div>';
+    },
+
+    previewTheoryImage: async function (qId, input) {
+      var file = input && input.files ? input.files[0] : null;
+      if (!file) return;
+      
+      var pages = draftFor(this, qId);
+      if (pages.length >= MAX_PAGES) {
+        this.toast('You can add up to ' + MAX_PAGES + ' pages per answer.', 'error');
+        input.value = '';
+        return;
+      }
+      
+      try {
+        var compressed = await compressImage(file, 1000, 1000, 0.7);
+        var dataUrl = await readFileAsDataURL(compressed);
+        
+        // This is where the append happens:
+        pages.push(dataUrl);
+        
+        // We also need to ensure the app's data model saves the updated array
+        this.data.userAnswers[qId] = pages.join('\n');
+        this.saveExamState();
+        
+        this.paintTheoryPages(qId);
+      } catch (err) {
+        this.toast('Could not read that photo: ' + err.message, 'error');
+      }
+      
+      // Clear the input so the exact same file can be selected again if needed
+      input.value = '';
+    },
+
+    removeTheoryPage: function (qId, i) {
+      var pages = draftFor(this, qId);
+      pages.splice(i, 1);
+      this.data.userAnswers[qId] = pages.join('\n');
+      this.saveExamState();
+      this.paintTheoryPages(qId);
+    },
+
+    submitTheoryImage: async function (qId) {
+      var q = this.data.questions.find(function (x) { return x.id === qId; });
+      if (!q) return;
+      var pages = draftFor(this, qId).slice(0, MAX_PAGES);
+      if (!pages.length) { this.toast('Please choose or capture a photo first.', 'error'); return; }
+
+      var btn = document.getElementById('theory-image-btn-' + qId);
+      var originalHTML = btn ? btn.innerHTML : '';
+      
+      if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> AI is reading image...'; }
+      
+      var liveBox = document.getElementById('ai-live-stream-' + qId);
+      if (!liveBox) {
+        liveBox = document.createElement('div');
+        liveBox.id = 'ai-live-stream-' + qId;
+        liveBox.style.cssText = 'margin-top: 15px; padding: 15px; background: rgba(0,0,0,0.2); border-radius: 12px; font-family: monospace; white-space: pre-wrap; max-height: 300px; overflow-y: auto; border-left: 3px solid var(--gold, #d9b24c);';
+        btn.parentNode.insertBefore(liveBox, btn.nextSibling);
+      }
+      liveBox.innerHTML = '<span class="blink-cursor">▋</span>';
+
+      var isStudy = this.data.examMode === 'study';
+      var timestamp = Date.now();
+      this._lastImageRequest[qId] = timestamp;
+
+      try {
+        var dataUrl = pages.join('\n');
+        this.data.userAnswers[qId] = dataUrl;
+        this.saveExamState();
+
+        if (!isStudy) {
+          this.toast(pages.length > 1 ? pages.length + ' pages saved' : 'Image answer saved', 'success');
+          if (btn) { btn.disabled = false; btn.innerHTML = originalHTML; }
+          if (liveBox) liveBox.remove();
+          this.renderQuestion();
+          return;
+        }
+
+        var reference = q.explanation || q.correct || '';
+        var maxMarks = q.maxMarks || 10;
+        
+        var rawText = await streamAIBrain(
+          { images: pages, referenceAnswer: reference, maxMarks: maxMarks, isImage: true, questionText: q.question || q.text || '' },
+          function(chunk) {
+            var cursor = liveBox.querySelector('.blink-cursor');
+            if (cursor) cursor.remove();
+            liveBox.innerText += chunk;
+            var newCursor = document.createElement('span');
+            newCursor.className = 'blink-cursor';
+            newCursor.innerText = '▋';
+            liveBox.appendChild(newCursor);
+            liveBox.scrollTop = liveBox.scrollHeight;
+          }
+        );
+
+        if (this._lastImageRequest[qId] !== timestamp) return;
+
+        var parsed = parseStreamedText(rawText);
+        var score = Math.max(0, Math.min(maxMarks, parsed.score));
+
+        this.data.answerRevealed[qId] = {
+          isCorrect: score >= maxMarks * 0.4,
+          score: score,
+          explanation: 'Model Answer:\n\n"' + (reference || 'Evaluated based on standard principles') + '"\n\nAI Transcription: "' + (parsed.transcription || 'N/A') + '"\n\nAI Feedback: ' + parsed.feedback
+        };
+        this.saveExamState();
+        
+        if (liveBox) liveBox.remove();
+        this.toast('AI grading complete: ' + score + '/' + maxMarks, 'success');
+        this.renderQuestion();
+      } catch (err) {
+        if (this._lastImageRequest[qId] !== timestamp) return;
+        if (liveBox) liveBox.remove();
+        if (btn) { btn.disabled = false; btn.innerHTML = originalHTML; }
+        this.toast('Image upload failed: ' + err.message, 'error');
       }
     }
-    
-    if (!streamSuccess) throw new Error(lastError);
+  };
 
-  } catch (error) {
-    if (!res.headersSent) {
-      return res.status(500).json({ error: error.message || 'The AI Brain is currently offline.' });
+  Object.keys(aiMethods).forEach(function (k) { window.app[k] = aiMethods[k]; });
+
+  (function () {
+    var orig = window.app.renderQuestion;
+    if (typeof orig !== 'function') return;
+    window.app.renderQuestion = function () {
+      var r = orig.apply(this, arguments);
+      var self = this;
+      document.querySelectorAll('[id^="theory-image-preview-container-"]').forEach(function (el) {
+        var id = Number(el.id.replace('theory-image-preview-container-', ''));
+        if (!isNaN(id)) self.paintTheoryPages(id);
+      });
+      return r;
+    };
+  })();
+
+  (function enableNativePicker() {
+    function fixInputs() {
+      document.querySelectorAll('input[type="file"]').forEach(function(input) {
+        if (input.accept === 'image/*' && !input.hasAttribute('capture')) {
+           input.setAttribute('capture', 'environment'); 
+        }
+      });
     }
-  }
-};
+    fixInputs();
+    var observer = new MutationObserver(fixInputs);
+    observer.observe(document.body, { childList: true, subtree: true });
+  })();
+
+  (function () {
+    var mathTimeout;
+    function renderMath() {
+      if (window.MathJax && window.MathJax.typesetPromise) {
+        window.MathJax.typesetPromise([document.getElementById('app-container')]).catch(function () {});
+      }
+    }
+    document.addEventListener('DOMContentLoaded', function () {
+      var container = document.getElementById('app-container');
+      if (!container) return;
+      var observer = new MutationObserver(function (mutations) {
+        var needsRender = false;
+        for (var i = 0; i < mutations.length; i++) {
+          if (mutations[i].addedNodes.length > 0) { needsRender = true; break; }
+        }
+        if (needsRender) {
+          clearTimeout(mathTimeout);
+          mathTimeout = setTimeout(renderMath, 150); 
+        }
+      });
+      observer.observe(container, { childList: true, subtree: true });
+    });
+  })();
+})();
