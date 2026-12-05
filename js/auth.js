@@ -14,14 +14,25 @@
   function route(user) { if (NEED_VERIFY && !user.emailVerified) show('verify'); else enter(user); }
 
   /* ---------- per-account data swap (reloads the page when the account changes) ---------- */
-  function stash(uid) { USER_KEYS.forEach(function (k) { var v = ls.get(k); if (v !== null) ls.set('atlas_u_' + uid + '_' + k, v); ls.del(k); }); }
-  function restore(uid) { USER_KEYS.forEach(function (k) { var v = ls.get('atlas_u_' + uid + '_' + k); if (v !== null) ls.set(k, v); }); }
+  function stash(uid) {
+    USER_KEYS.forEach(function (k) {
+      var v = ls.get(k);
+      if (v !== null) ls.set('atlas_u_' + uid + '_' + k, v); else ls.del('atlas_u_' + uid + '_' + k);
+      ls.del(k);
+    });
+  }
+  function restore(uid) {
+    USER_KEYS.forEach(function (k) {
+      var v = ls.get('atlas_u_' + uid + '_' + k);
+      if (v !== null) { ls.set(k, v); ls.del('atlas_u_' + uid + '_' + k); }
+    });
+  }
   function enter(user) {
     var active = ls.get('atlas_active_uid');
     if (active !== user.uid) {
-      if (active) stash(active);            /* park the previous person's data */
-      if (active) restore(user.uid);        /* bring this person's data back */
-      ls.set('atlas_active_uid', user.uid); /* first ever login on this phone keeps existing data */
+      if (active) stash(active);            /* park the previous person's data (if someone was active) */
+      restore(user.uid);                    /* bring THIS person's saved data back (after a sign-out, nobody is active) */
+      ls.set('atlas_active_uid', user.uid); /* first ever login on this phone keeps the existing data */
       location.reload(); return;
     }
     ls.set('atlas_email', user.email || '');
