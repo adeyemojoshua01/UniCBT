@@ -10,7 +10,8 @@
   var ls = { get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
              set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
              del: function (k) { try { localStorage.removeItem(k); } catch (e) {} } };
-  var gate, auth;
+  var gate, auth, signingUp = false;
+  function route(user) { if (NEED_VERIFY && !user.emailVerified) show('verify'); else enter(user); }
 
   /* ---------- per-account data swap (reloads the page when the account changes) ---------- */
   function stash(uid) { USER_KEYS.forEach(function (k) { var v = ls.get(k); if (v !== null) ls.set('atlas_u_' + uid + '_' + k, v); ls.del(k); }); }
@@ -24,6 +25,7 @@
       location.reload(); return;
     }
     ls.set('atlas_email', user.email || '');
+    ls.set('atlas_name', user.displayName || (user.email || '').split('@')[0]);
     html.classList.add('atlas-authed');
     if (gate) gate.remove();
     document.dispatchEvent(new Event('atlas-signed-in'));
@@ -68,6 +70,7 @@
     var up = view === 'up';
     b.innerHTML = '<h2>' + (up ? 'Create your account' : 'Welcome back') + '</h2><p class="au-sub">' + (up ? 'Use a real email — you’ll use it to sign in.' : 'Sign in to continue your practice.') + '</p>' +
       '<button type="button" class="au-google" id="au-google"><svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.7 6c4.5-4.2 6.9-10.3 6.9-17.7z"/><path fill="#FBBC05" d="M10.5 28.7a14.5 14.5 0 0 1 0-9.4l-7.9-6.1a24 24 0 0 0 0 21.6l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.7-6c-2.1 1.5-4.9 2.4-8.2 2.4-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg><span>Continue with Google</span></button><div class="au-or"><span>or use email</span></div>' +
+      (up ? '<label>Full name<input id="au-name" type="text" autocomplete="name" maxlength="40" placeholder="e.g. Amina Yusuf"></label>' : '') +
       '<label>Email<input id="au-email" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com"></label>' +
       '<label>Password<span class="au-pw"><input id="au-pass" type="password" autocomplete="' + (up ? 'new-password' : 'current-password') + '" placeholder="' + (up ? 'At least 6 characters' : 'Your password') + '"><button type="button" id="au-eye" aria-label="Show password"><i class="fas fa-eye"></i></button></span></label>' +
       (up ? '' : '<button class="au-link right" id="au-forgot" type="button">Forgot password?</button>') +
@@ -80,10 +83,19 @@
     b.querySelector('#au-eye').onclick = function () { pw.type = pw.type === 'password' ? 'text' : 'password'; };
     b.querySelector('#au-swap').onclick = function () { show(up ? 'in' : 'up'); };
     function submit() {
-      var e = em.value.trim(), p = pw.value;
+      var e = em.value.trim(), p = pw.value, nm = up ? b.querySelector('#au-name').value.replace(/\s+/g, ' ').trim() : '';
+      if (up && nm.length < 2) { say(m2, 'Please enter your full name.'); return; }
       if (!e || !p) { say(m2, 'Enter your email and password.'); return; }
       go.disabled = true; go.textContent = 'Please wait…'; say(m2, '');
-      var job = up ? auth.createUserWithEmailAndPassword(e, p).then(function (c) { return c.user.sendEmailVerification().catch(function () {}); }) : auth.signInWithEmailAndPassword(e, p);
+      var job;
+      if (up) {
+        signingUp = true; /* hold the auth listener until the name is saved */
+        job = auth.createUserWithEmailAndPassword(e, p).then(function (c) {
+          return c.user.updateProfile({ displayName: nm }).catch(function () {})
+            .then(function () { return NEED_VERIFY ? c.user.sendEmailVerification().catch(function () {}) : null; })
+            .then(function () { signingUp = false; route(auth.currentUser); });
+        }).catch(function (x) { signingUp = false; throw x; });
+      } else job = auth.signInWithEmailAndPassword(e, p);
       job.catch(function (x) { say(m2, err(x)); go.disabled = false; go.textContent = up ? 'Create account' : 'Sign in'; });
     }
     go.onclick = submit; pw.onkeydown = function (ev) { if (ev.key === 'Enter') submit(); };
@@ -117,7 +129,8 @@
     btn.onclick = function () {
       var ex = document.getElementById('atlas-account-menu'); if (ex) { ex.remove(); return; }
       var m = document.createElement('div'); m.id = 'atlas-account-menu';
-      m.innerHTML = '<div class="am-label">Signed in as</div><div class="am-mail"></div><button type="button">Sign out</button>';
+      m.innerHTML = '<div class="am-label">Signed in as</div><div class="am-name"></div><div class="am-mail"></div><button type="button">Sign out</button>';
+      m.querySelector('.am-name').textContent = ls.get('atlas_name') || '';
       m.querySelector('.am-mail').textContent = ls.get('atlas_email') || '';
       m.querySelector('button').onclick = function () { if (confirm('Sign out of this device?')) leave(); };
       document.body.appendChild(m);
@@ -125,6 +138,15 @@
     };
     inner.appendChild(btn);
   }
+  window.atlasPaintGreeting = function () {
+    var name = ls.get('atlas_name'); if (!name) return;
+    var h = document.querySelector('#app-container > section:first-child h2');
+    if (!h || h.parentNode.querySelector('.atlas-hello')) return;
+    var d = document.createElement('div'); d.className = 'atlas-hello';
+    d.textContent = 'Welcome, ' + name.split(' ')[0];
+    h.parentNode.insertBefore(d, h);
+  };
+  document.addEventListener('atlas-signed-in', function () { setTimeout(window.atlasPaintGreeting, 700); });
   document.addEventListener('atlas-signed-in', function () { setTimeout(accountUI, 0); });
 
   /* ---------- start ---------- */
@@ -143,8 +165,8 @@
     auth.onAuthStateChanged(function (user) {
       if (!user) { if (first) show('in'); first = false; html.classList.remove('atlas-authed'); if (!document.getElementById('atlas-auth')) build(), show('in'); return; }
       first = false;
-      if (NEED_VERIFY && !user.emailVerified) { show('verify'); return; }
-      enter(user);
+      if (signingUp) return;
+      route(user);
     });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
