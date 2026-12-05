@@ -132,8 +132,17 @@
 
   function googleSignIn(msgEl) {
     var provider = new firebase.auth.GoogleAuthProvider();
-    provider.setCustomParameters({ prompt: 'select_account' }); /* always show the list of accounts on the phone */
+    provider.setCustomParameters({ prompt: 'select_account' });
     say(msgEl, '');
+
+    // Mobile devices use Redirect to avoid popup blockers and network errors
+    var isMobile = /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    if (isMobile) {
+      auth.signInWithRedirect(provider);
+      return;
+    }
+
+    // Desktop uses Popup
     auth.signInWithPopup(provider).catch(function (e) {
       var c = e && e.code;
       if (c === 'auth/popup-closed-by-user' || c === 'auth/cancelled-popup-request') return;
