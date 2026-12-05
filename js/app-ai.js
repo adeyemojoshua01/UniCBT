@@ -4,7 +4,7 @@
 (function () {
   'use strict';
 
-  var MAX_PAGES = 3; /* keep in step with MAX_IMAGES in api/ai-brain.js */
+  var MAX_PAGES = 3;
 
   function pagesOf(v) {
     return (typeof v === 'string' && v.indexOf('data:image') === 0) ? v.split('\n').filter(Boolean) : [];
@@ -26,13 +26,31 @@
     });
   }
 
-  // Helper: Ensure the AI uses the \( ... \) and \[ ... \] formats MathJax expects
+  // Helper: Ensure math renders correctly
   function formatMathForMathJax(str) {
     if (typeof str !== 'string') return str;
-    // Convert $$ ... $$ to \[ ... \]
+    
+    // 1. Convert $$ ... $$ to \[ ... \]
     str = str.replace(/\$\$([\s\S]*?)\$\$/g, '\\[$1\\]');
-    // Convert $ ... $ to \( ... \)
+    
+    // 2. Convert $ ... $ to \( ... \)
     str = str.replace(/\$([^\$]+?)\$/g, '\\($1\\)');
+
+    // 3. Fallback: If the AI forgot delimiters but used raw LaTeX (e.g., \lambda, \sum, ^{...}), 
+    // wrap the whole line containing the command in \( ... \) so MathJax renders it.
+    str = str.split('\n').map(function(line) {
+      var trimmed = line.trim();
+      if (!trimmed) return line;
+      
+      var hasMath = /\\[a-zA-Z]+/.test(trimmed) || /\^\{[^}]+\}/.test(trimmed) || /_\{[^}]+\}/.test(trimmed);
+      var isWrapped = trimmed.indexOf('\\(') !== -1 || trimmed.indexOf('\\[') !== -1 || trimmed.indexOf('$$') !== -1;
+      
+      if (hasMath && !isWrapped) {
+        return '\\( ' + trimmed + ' \\)';
+      }
+      return line;
+    }).join('\n');
+
     return str;
   }
 
@@ -80,8 +98,8 @@
       var data = await callAIBrain(payload);
       return {
         score: Number(data.score) || 0,
-        reason: formatMathForMathJax(String(data.reason || '')),
-        transcription: data.transcription ? formatMathForMathJax(String(data.transcription)) : null,
+        reason: String(data.reason || ''),
+        transcription: data.transcription || null,
         offline: false
       };
     } catch (err) {
@@ -120,11 +138,15 @@
           try {
             var result = await gradeOrFallback(payload, isImage ? '' : userAns, reference, maxMarks);
             var score = Math.max(0, Math.min(maxMarks, Number(result.score) || 0));
+            
+            // Format the entire explanation here so both the reference and AI text get math rendering
+            var finalExplanation = formatMathForMathJax('Model Answer:\n\n"' + reference + '"\n\nAI Feedback: ' + result.reason +
+                (isImage ? '\n\nAI Transcription: "' + (result.transcription || 'N/A') + '"' : ''));
+
             d.answerRevealed[q.id] = {
               isCorrect: score >= maxMarks * 0.4,
               score: score,
-              explanation: 'Model Answer:\n\n"' + reference + '"\n\nAI Feedback: ' + result.reason +
-                (isImage ? '\n\nAI Transcription: "' + (result.transcription || 'N/A') + '"' : '')
+              explanation: finalExplanation
             };
           } catch (err) {
             d.answerRevealed[q.id] = {
@@ -221,10 +243,13 @@
           answer, reference, maxMarks
         );
         var score = Math.max(0, Math.min(maxMarks, Number(result.score) || 0));
+        
+        var finalExplanation = formatMathForMathJax('Model Answer:\n\n"' + reference + '"\n\nAI Feedback: ' + result.reason);
+
         this.data.answerRevealed[qId] = {
           isCorrect: score >= maxMarks * 0.4,
           score: score,
-          explanation: 'Model Answer:\n\n"' + reference + '"\n\nAI Feedback: ' + result.reason
+          explanation: finalExplanation
         };
         this.saveExamState();
         this.toast('AI grading complete: ' + score + '/' + maxMarks, 'success');
@@ -312,10 +337,13 @@
         if (this._lastImageRequest[qId] !== timestamp) return;
 
         var score = Math.max(0, Math.min(maxMarks, Number(result.score) || 0));
+        
+        var finalExplanation = formatMathForMathJax('Model Answer:\n\n"' + reference + '"\n\nAI Transcription: "' + (result.transcription || 'N/A') + '"\n\nAI Feedback: ' + result.reason);
+
         this.data.answerRevealed[qId] = {
           isCorrect: score >= maxMarks * 0.4,
           score: score,
-          explanation: 'Model Answer:\n\n"' + reference + '"\n\nAI Transcription: "' + (result.transcription || 'N/A') + '"\n\nAI Feedback: ' + result.reason
+          explanation: finalExplanation
         };
         this.saveExamState();
         this.toast('AI grading complete: ' + score + '/' + maxMarks, 'success');
@@ -346,12 +374,7 @@
     };
   })();
 
-  /* ============================================================
-     TRIGGER MATHJAX RENDER DYNAMICALLY
-     MathJax only runs once on page load. This script watches the
-     #app-container and forces MathJax to re-render anytime new
-     text is injected (like when AI feedback finishes loading).
-     ============================================================ */
+  /* TRIGGER MATHJAX RENDER DYNAMICALLY */
   (function () {
     var mathTimeout;
     function renderMath() {
@@ -371,7 +394,7 @@
         }
         if (needsRender) {
           clearTimeout(mathTimeout);
-          mathTimeout = setTimeout(renderMath, 150);
+          mathTimeout = setTimeout(renderMath, 150); // 150ms delay ensures text is fully inserted before rendering
         }
       });
       
