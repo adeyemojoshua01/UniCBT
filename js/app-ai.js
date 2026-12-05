@@ -4,6 +4,20 @@
 (function () {
   'use strict';
 
+  var MAX_PAGES = 3; /* keep in step with MAX_IMAGES in api/ai-brain.js */
+
+  /* a photo answer is stored as one string: the pages' data URLs joined by "\n" */
+  function pagesOf(v) {
+    return (typeof v === 'string' && v.indexOf('data:image') === 0) ? v.split('\n').filter(Boolean) : [];
+  }
+  window.CBT_PAGES = pagesOf;
+
+  function draftFor(app, qId) {
+    if (app._pageDraftOwner !== app.data.questions) { app._pageDraft = {}; app._pageDraftOwner = app.data.questions; } /* new exam → fresh drafts */
+    if (!app._pageDraft[qId]) app._pageDraft[qId] = pagesOf(app.data.userAnswers[qId]);
+    return app._pageDraft[qId];
+  }
+
   function readFileAsDataURL(file) {
     return new Promise(function (resolve, reject) {
       var reader = new FileReader();
@@ -95,7 +109,7 @@
           var maxMarks = q.maxMarks || 10;
           var reference = q.explanation || q.correct || 'General knowledge';
           var payload = isImage
-            ? { imageBase64: userAns, referenceAnswer: reference, maxMarks: maxMarks, isImage: true }
+            ? { images: String(userAns).split('\n').filter(Boolean).slice(0, MAX_PAGES), referenceAnswer: reference, maxMarks: maxMarks, isImage: true }
             : { studentAnswer: userAns, referenceAnswer: reference, maxMarks: maxMarks };
 
           try {
@@ -221,35 +235,72 @@
     },
 
     /* ============================================================
+       multi-page photo answers (up to MAX_PAGES per question)
+       ============================================================ */
+    paintTheoryPages: function (qId) {
+      var box = document.getElementById('theory-image-preview-container-' + qId);
+      if (!box) return;
+      var pages = draftFor(this, qId);
+      box.classList.toggle('hidden', !pages.length);
+      box.innerHTML = '<div class="atlas-pages">' + pages.map(function (src, i) {
+        return '<div class="atlas-page"><img src="' + src + '" alt="Page ' + (i + 1) + '">' +
+          '<span class="atlas-page-n">' + (i + 1) + '</span>' +
+          '<button type="button" class="atlas-page-x" aria-label="Remove page ' + (i + 1) + '" onclick="app.removeTheoryPage(' + qId + ',' + i + ')">&times;</button></div>';
+      }).join('') + '</div>' +
+        '<div class="atlas-pages-count">' + pages.length + ' of ' + MAX_PAGES + ' pages' +
+        (pages.length && pages.length < MAX_PAGES ? ' · tap the photo box again to add the next page' : '') + '</div>';
+    },
+
+    previewTheoryImage: async function (qId, input) {
+      var file = input && input.files ? input.files[0] : null;
+      if (!file) return;
+      var pages = draftFor(this, qId);
+      if (pages.length >= MAX_PAGES) {
+        this.toast('You can add up to ' + MAX_PAGES + ' pages per answer.', 'error');
+        input.value = '';
+        return;
+      }
+      try {
+        var compressed = await compressImage(file, 1000, 1000, 0.7);
+        var dataUrl = await readFileAsDataURL(compressed);
+        pages.push(dataUrl);
+        this.paintTheoryPages(qId);
+      } catch (err) {
+        this.toast('Could not read that photo: ' + err.message, 'error');
+      }
+      input.value = ''; /* lets the student pick / photograph the next page */
+    },
+
+    removeTheoryPage: function (qId, i) {
+      var pages = draftFor(this, qId);
+      pages.splice(i, 1);
+      this.paintTheoryPages(qId);
+    },
+
+    /* ============================================================
        submitTheoryImage
        ============================================================ */
     submitTheoryImage: async function (qId) {
       var q = this.data.questions.find(function (x) { return x.id === qId; });
       if (!q) return;
-      var input = document.getElementById('theory-image-input-' + qId);
-      var file = input && input.files ? input.files[0] : null;
-      if (!file) { this.toast('Please choose or capture a photo first.', 'error'); return; }
+      var pages = draftFor(this, qId).slice(0, MAX_PAGES);
+      if (!pages.length) { this.toast('Please choose or capture a photo first.', 'error'); return; }
 
       var btn = document.getElementById('theory-image-btn-' + qId);
       var originalHTML = btn ? btn.innerHTML : '';
       if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Processing…'; }
 
-      var self = this;
       var isStudy = this.data.examMode === 'study';
       var timestamp = Date.now();
       this._lastImageRequest[qId] = timestamp;
 
       try {
-        var compressed = await compressImage(file, 1000, 1000, 0.7);
-        if (this._lastImageRequest[qId] !== timestamp) return;   // superseded — abort silently
-        var dataUrl = await readFileAsDataURL(compressed);
-        if (this._lastImageRequest[qId] !== timestamp) return;   // superseded — abort silently
-
+        var dataUrl = pages.join('\n');
         this.data.userAnswers[qId] = dataUrl;
         this.saveExamState();
 
         if (!isStudy) {
-          this.toast('Image answer saved', 'success');
+          this.toast(pages.length > 1 ? pages.length + ' pages saved' : 'Image answer saved', 'success');
           if (btn) { btn.disabled = false; btn.innerHTML = originalHTML; }
           this.renderQuestion();
           return;
@@ -260,7 +311,7 @@
         if (btn) btn.innerHTML = '<span class="spinner"></span> AI grading…';
 
         var result = await gradeOrFallback(
-          { imageBase64: dataUrl, referenceAnswer: reference, maxMarks: maxMarks, isImage: true },
+          { images: pages, referenceAnswer: reference, maxMarks: maxMarks, isImage: true },
           '', reference, maxMarks
         );
         if (this._lastImageRequest[qId] !== timestamp) return;   // superseded — abort silently
@@ -285,4 +336,19 @@
   Object.keys(aiMethods).forEach(function (k) {
     window.app[k] = aiMethods[k];
   });
+
+  /* after each question renders, rebuild the page thumbnails (the markup in app-exam.js only knows one image) */
+  (function () {
+    var orig = window.app.renderQuestion;
+    if (typeof orig !== 'function') return;
+    window.app.renderQuestion = function () {
+      var r = orig.apply(this, arguments);
+      var self = this;
+      document.querySelectorAll('[id^="theory-image-preview-container-"]').forEach(function (el) {
+        var id = Number(el.id.replace('theory-image-preview-container-', ''));
+        if (!isNaN(id)) self.paintTheoryPages(id);
+      });
+      return r;
+    };
+  })();
 })();
