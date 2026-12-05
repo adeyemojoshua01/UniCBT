@@ -29,46 +29,58 @@
     });
   }
 
-  // BULLETPROOF MATH FORMATTER
-  function formatMathForMathJax(str) {
-    if (typeof str !== 'string') return str;
-    
-    // 1. Fix spaces around text (prevent "Thestudent")
-    str = str.replace(/([a-z])([A-Z])/g, '$1 $2'); // camelCase to spaces
-    str = str.replace(/\.([A-Za-z])/g, '. $1'); // dot to space
+  /* ============================================================
+     Math formatter — makes AI feedback render cleanly in MathJax.
+     Works piece by piece: text that is ALREADY inside \( \) or \[ \] is only
+     repaired (never wrapped again); text outside is only wrapped when it
+     really contains LaTeX or a power like x^2. Prose spacing is never touched.
+     ============================================================ */
+  var FN_RE = 'sin|cos|tan|sec|csc|cot|sinh|cosh|tanh|arcsin|arccos|arctan|log|ln|lim|exp';
+  var GREEK_RE = 'alpha|beta|gamma|delta|epsilon|theta|lambda|mu|pi|rho|sigma|phi|omega';
+  var GREEK_CH = 'θπαβγδλμσφω';
 
-    // 2. Fix spacing in delimiters
-    str = str.replace(/\\\s+\(/g, '\\(').replace(/\\\s+\)/g, '\\)');
-    str = str.replace(/\\\s+\[/g, '\\[').replace(/\\\s+\]/g, '\\]');
+  function cleanMath(part) {
+    var display = part.charAt(1) === '[';
+    var inner = part.slice(2, -2);
+    inner = inner.replace(/\\[()\[\]]/g, ' ');                                   /* nested \( \) inside math */
+    inner = inner.replace(new RegExp('(\\\\(?:' + GREEK_RE + '))(?=(?:' + FN_RE + ')(?![A-Za-z]))', 'g'), '$1 '); /* \thetacos -> \theta cos */
+    inner = inner.replace(new RegExp('(^|[^\\\\A-Za-z{])(' + FN_RE + ')(?![A-Za-z])', 'g'), '$1\\$2'); /* sin -> \sin */
+    inner = inner.trim();
+    if (!inner) return '';
+    return display ? '\\[ ' + inner + ' \\]' : '\\( ' + inner + ' \\)';
+  }
 
-    // 3. Convert standard $ delimiters
-    str = str.replace(/\$\$([\s\S]*?)\$\$/g, '\\[$1\\]');
-    str = str.replace(/\$([^\$]+?)\$/g, '\\($1\\)');
-
-    // 4. AGGRESSIVE LATEX CATCHER
-    // This finds any \command (like \sec, \tan, \frac) and wraps it in \( \) if it's not already wrapped.
-    str = str.replace(/(^|[^\\])(\\[a-zA-Z]+(\{[^}]*\})*)/g, function(match, prefix, latex) {
-      // If it's already inside \( ... \), don't double wrap
-      if (match.indexOf('\\(') !== -1) return match;
-      return prefix + '\\( ' + latex + ' \\)';
+  function fixText(t) {
+    t = t.replace(/\\[()\[\]]/g, '');                                            /* stray, unmatched delimiters */
+    /* bare LaTeX such as 2\sin\theta\cos\theta  ->  wrapped once, trailing punctuation left outside */
+    t = t.replace(/\S*\\[a-zA-Z]+\S*/g, function (w) {
+      var m = w.match(/^(.*?)([.,;:!?]*)$/);
+      return cleanMath('\\(' + m[1] + '\\)') + m[2];
     });
+    /* plain-text powers / subscripts: x^2, sin^3θ, a_1 */
+    var pw = new RegExp('(^|[\\s(])([A-Za-z0-9' + GREEK_CH + '.]+[\\^_][A-Za-z0-9{}+\\-' + GREEK_CH + '.]+)(?=[\\s).,;:!?]|$)', 'g');
+    t = t.replace(pw, function (m, pre, expr) { return pre + cleanMath('\\(' + expr + '\\)'); });
+    return t;
+  }
 
-    // 5. Catch remaining inline math (like ^2 or _1)
-    str = str.split('\n').map(function(line) {
-      var trimmed = line.trim();
-      if (!trimmed) return line;
-      if (line.indexOf('\\(') !== -1 || line.indexOf('\\[') !== -1) return line;
-      
-      var hasMathSymbols = /[\^_]|[=<>]/.test(line);
-      if (hasMathSymbols) {
-        var listMatch = line.match(/^(\d+\.\s+|[a-z]\)\s+|[-*]\s+)(.*)/i);
-        if (listMatch) return listMatch[1] + '\\( ' + listMatch[2].trim() + ' \\)';
-        return '\\( ' + line.trim() + ' \\)';
-      }
-      return line;
-    }).join('\n');
-    
-    return str;
+  function formatMathForMathJax(str) {
+    if (typeof str !== 'string' || !str) return str;
+    str = str.replace(/\$\$([\s\S]+?)\$\$/g, '\\[$1\\]');                                  /* $$..$$ */
+    str = str.replace(/\$([^\s$](?:[^$\n]*?[^\s$])?)\$/g, '\\($1\\)');                       /* $..$ (not "$5 and $6") */
+    str = str.replace(/\\\s+([()\[\]])/g, '\\$1');                                          /* "\ (" -> "\(" */
+    return str.split(/(\\\([\s\S]*?\\\)|\\\[[\s\S]*?\\\])/g).map(function (part, i) {
+      return i % 2 === 1 ? cleanMath(part) : fixText(part);
+    }).join('');
+  }
+  window.CBT_formatMath = formatMathForMathJax;
+
+  function liveWrite(box, chunk) {
+    box._acc = (box._acc || '') + chunk;          /* keep the raw text in a variable: nothing is lost or re-spaced */
+    box.textContent = box._acc;
+    var cur = document.createElement('span');
+    cur.className = 'blink-cursor'; cur.textContent = '▋';
+    box.appendChild(cur);
+    box.scrollTop = box.scrollHeight;
   }
 
   async function streamAIBrain(payload, onChunk) {
@@ -243,6 +255,7 @@
         liveBox.style.cssText = 'margin-top: 15px; padding: 15px; background: rgba(0,0,0,0.2); border-radius: 12px; font-family: monospace; white-space: pre-wrap; max-height: 300px; overflow-y: auto; border-left: 3px solid var(--gold, #d9b24c);';
         btn.parentNode.insertBefore(liveBox, btn.nextSibling);
       }
+      liveBox._acc = '';
       liveBox.innerHTML = '<span class="blink-cursor">▋</span>';
       
       var reference = q.explanation || q.correct || '';
@@ -251,22 +264,7 @@
       try {
         var rawText = await streamAIBrain(
           { studentAnswer: answer, referenceAnswer: reference, maxMarks: maxMarks, questionText: q.question || q.text || '' },
-          function(chunk) {
-            var cursor = liveBox.querySelector('.blink-cursor');
-            if (cursor) cursor.remove();
-            
-            // Add space logic to live stream to prevent words gluing together
-            if (liveBox.innerText.length > 0 && !liveBox.innerText.endsWith(' ') && !chunk.startsWith(' ')) {
-                liveBox.innerText += ' ';
-            }
-            liveBox.innerText += chunk;
-            
-            var newCursor = document.createElement('span');
-            newCursor.className = 'blink-cursor';
-            newCursor.innerText = '▋';
-            liveBox.appendChild(newCursor);
-            liveBox.scrollTop = liveBox.scrollHeight; 
-          }
+          function (chunk) { liveWrite(liveBox, chunk); }
         );
 
         var parsed = parseStreamedText(rawText);
@@ -358,6 +356,7 @@
         liveBox.style.cssText = 'margin-top: 15px; padding: 15px; background: rgba(0,0,0,0.2); border-radius: 12px; font-family: monospace; white-space: pre-wrap; max-height: 300px; overflow-y: auto; border-left: 3px solid var(--gold, #d9b24c);';
         btn.parentNode.insertBefore(liveBox, btn.nextSibling);
       }
+      liveBox._acc = '';
       liveBox.innerHTML = '<span class="blink-cursor">▋</span>';
 
       var isStudy = this.data.examMode === 'study';
@@ -382,21 +381,7 @@
         
         var rawText = await streamAIBrain(
           { images: pages, referenceAnswer: reference, maxMarks: maxMarks, isImage: true, questionText: q.question || q.text || '' },
-          function(chunk) {
-            var cursor = liveBox.querySelector('.blink-cursor');
-            if (cursor) cursor.remove();
-            
-            if (liveBox.innerText.length > 0 && !liveBox.innerText.endsWith(' ') && !chunk.startsWith(' ')) {
-                liveBox.innerText += ' ';
-            }
-            liveBox.innerText += chunk;
-
-            var newCursor = document.createElement('span');
-            newCursor.className = 'blink-cursor';
-            newCursor.innerText = '▋';
-            liveBox.appendChild(newCursor);
-            liveBox.scrollTop = liveBox.scrollHeight;
-          }
+          function (chunk) { liveWrite(liveBox, chunk); }
         );
 
         if (this._lastImageRequest[qId] !== timestamp) return;
@@ -424,6 +409,11 @@
   };
 
   Object.keys(aiMethods).forEach(function (k) { window.app[k] = aiMethods[k]; });
+
+  /* escaped text + **bold** (the AI uses it a lot); math delimiters pass through untouched */
+  window.app.richText = function (str) {
+    return this.esc(str == null ? '' : String(str)).replace(/\*\*([^*\n]+?)\*\*/g, '<b>$1</b>');
+  };
 
   (function () {
     var orig = window.app.renderQuestion;
