@@ -6,14 +6,13 @@
 
   var MAX_PAGES = 3; /* keep in step with MAX_IMAGES in api/ai-brain.js */
 
-  /* a photo answer is stored as one string: the pages' data URLs joined by "\n" */
   function pagesOf(v) {
     return (typeof v === 'string' && v.indexOf('data:image') === 0) ? v.split('\n').filter(Boolean) : [];
   }
   window.CBT_PAGES = pagesOf;
 
   function draftFor(app, qId) {
-    if (app._pageDraftOwner !== app.data.questions) { app._pageDraft = {}; app._pageDraftOwner = app.data.questions; } /* new exam → fresh drafts */
+    if (app._pageDraftOwner !== app.data.questions) { app._pageDraft = {}; app._pageDraftOwner = app.data.questions; } 
     if (!app._pageDraft[qId]) app._pageDraft[qId] = pagesOf(app.data.userAnswers[qId]);
     return app._pageDraft[qId];
   }
@@ -25,6 +24,16 @@
       reader.onerror = function () { reject(reader.error || new Error('File read failed')); };
       reader.readAsDataURL(file);
     });
+  }
+
+  // Helper: Ensure the AI uses the \( ... \) and \[ ... \] formats MathJax expects
+  function formatMathForMathJax(str) {
+    if (typeof str !== 'string') return str;
+    // Convert $$ ... $$ to \[ ... \]
+    str = str.replace(/\$\$([\s\S]*?)\$\$/g, '\\[$1\\]');
+    // Convert $ ... $ to \( ... \)
+    str = str.replace(/\$([^\$]+?)\$/g, '\\($1\\)');
+    return str;
   }
 
   function localHeuristicGrade(studentAnswer, referenceAnswer, maxMarks, isImage) {
@@ -71,8 +80,8 @@
       var data = await callAIBrain(payload);
       return {
         score: Number(data.score) || 0,
-        reason: String(data.reason || ''),
-        transcription: data.transcription || null,
+        reason: formatMathForMathJax(String(data.reason || '')),
+        transcription: data.transcription ? formatMathForMathJax(String(data.transcription)) : null,
         offline: false
       };
     } catch (err) {
@@ -84,9 +93,6 @@
 
   var aiMethods = {
 
-    /* ============================================================
-       submitTest — grade theory, tally score, persist result
-       ============================================================ */
     submitTest: async function () {
       if (this._submitting) return;
       this._submitting = true;
@@ -97,7 +103,6 @@
       var d = this.data;
 
       try {
-        /* 1. find ungraded theory questions and grade them */
         for (var i = 0; i < d.questions.length; i++) {
           var q = d.questions[i];
           if (q.type !== 'theory') continue;
@@ -130,7 +135,6 @@
           }
         }
 
-        /* 2. tally score */
         var scoreCount = 0;
         var details = [];
         d.questions.forEach(function (q) {
@@ -186,9 +190,6 @@
       }
     },
 
-    /* ============================================================
-       submitTheoryText
-       ============================================================ */
     submitTheoryText: async function (qId) {
       var self = this;
       var q = this.data.questions.find(function (x) { return x.id === qId; });
@@ -234,9 +235,6 @@
       }
     },
 
-    /* ============================================================
-       multi-page photo answers (up to MAX_PAGES per question)
-       ============================================================ */
     paintTheoryPages: function (qId) {
       var box = document.getElementById('theory-image-preview-container-' + qId);
       if (!box) return;
@@ -268,7 +266,7 @@
       } catch (err) {
         this.toast('Could not read that photo: ' + err.message, 'error');
       }
-      input.value = ''; /* lets the student pick / photograph the next page */
+      input.value = '';
     },
 
     removeTheoryPage: function (qId, i) {
@@ -277,9 +275,6 @@
       this.paintTheoryPages(qId);
     },
 
-    /* ============================================================
-       submitTheoryImage
-       ============================================================ */
     submitTheoryImage: async function (qId) {
       var q = this.data.questions.find(function (x) { return x.id === qId; });
       if (!q) return;
@@ -314,7 +309,7 @@
           { images: pages, referenceAnswer: reference, maxMarks: maxMarks, isImage: true },
           '', reference, maxMarks
         );
-        if (this._lastImageRequest[qId] !== timestamp) return;   // superseded — abort silently
+        if (this._lastImageRequest[qId] !== timestamp) return;
 
         var score = Math.max(0, Math.min(maxMarks, Number(result.score) || 0));
         this.data.answerRevealed[qId] = {
@@ -337,7 +332,6 @@
     window.app[k] = aiMethods[k];
   });
 
-  /* after each question renders, rebuild the page thumbnails (the markup in app-exam.js only knows one image) */
   (function () {
     var orig = window.app.renderQuestion;
     if (typeof orig !== 'function') return;
@@ -351,4 +345,38 @@
       return r;
     };
   })();
+
+  /* ============================================================
+     TRIGGER MATHJAX RENDER DYNAMICALLY
+     MathJax only runs once on page load. This script watches the
+     #app-container and forces MathJax to re-render anytime new
+     text is injected (like when AI feedback finishes loading).
+     ============================================================ */
+  (function () {
+    var mathTimeout;
+    function renderMath() {
+      if (window.MathJax && window.MathJax.typesetPromise) {
+        window.MathJax.typesetPromise([document.getElementById('app-container')]).catch(function () {});
+      }
+    }
+    
+    document.addEventListener('DOMContentLoaded', function () {
+      var container = document.getElementById('app-container');
+      if (!container) return;
+      
+      var observer = new MutationObserver(function (mutations) {
+        var needsRender = false;
+        for (var i = 0; i < mutations.length; i++) {
+          if (mutations[i].addedNodes.length > 0) { needsRender = true; break; }
+        }
+        if (needsRender) {
+          clearTimeout(mathTimeout);
+          mathTimeout = setTimeout(renderMath, 150);
+        }
+      });
+      
+      observer.observe(container, { childList: true, subtree: true });
+    });
+  })();
+
 })();
