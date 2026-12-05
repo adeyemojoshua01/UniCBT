@@ -2,8 +2,8 @@
 // Vercel serverless function (CommonJS, no build step).
 //
 // Changes from the previous version:
-//   1. Only signed-in users (valid Firebase login) can call it  -> nobody can burn your Groq quota
-//   2. Per-user rate limit (best effort)
+//   1. REMOVED ALL FIREBASE AUTH (No more token verification, it is now a public endpoint)
+//   2. Per-IP rate limit (best effort) to help prevent abuse
 //   3. Accepts up to 3 handwritten pages: { images: [dataUrl, ...] }   (old { imageBase64 } still works)
 //   4. Model list is cached for 10 minutes instead of fetched on every request
 //   5. Student text is treated as data, not instructions (prompt-injection guard) and is length-capped
@@ -17,16 +17,12 @@
 //   CLOUDFLARE_MODELS  (optional — comma list of model ids to try first)
 //   MAX_SECONDS        (optional — stop trying new models after this long, default 25)
 //   PROVIDER_ORDER     (optional — e.g. "groq,gemini" (default) or "gemini,groq")
-//   FIREBASE_API_KEY   (optional — defaults to your public web key below)
-//   REQUIRE_AUTH       (optional — set to "false" to temporarily turn the login check off)
 
 const GROQ_BASE = 'https://api.groq.com/openai/v1';
-const FIREBASE_API_KEY = process.env.FIREBASE_API_KEY || 'AIzaSyAPMGneW4zFV-6MSiqsue5TPqG-U6HDcOM';
-const REQUIRE_AUTH = process.env.REQUIRE_AUTH !== 'false';
 const MAX_IMAGES = 3;
 const MAX_TEXT = 8000;
 const RATE_LIMIT = 40;            // requests ...
-const RATE_WINDOW = 10 * 60e3;    // ... per 10 minutes per user
+const RATE_WINDOW = 10 * 60e3;    // ... per 10 minutes per IP
 
 const VISION_PREFERENCE = [
   'qwen/qwen3.8-27b',
@@ -99,35 +95,20 @@ function buildProviders() {
 }
 
 /* ---------- small in-memory caches (per warm serverless instance) ---------- */
-const tokenCache = new Map();   // idToken -> { uid, exp }
-const hits = new Map();         // uid -> [timestamps]
+const hits = new Map();         // ip -> [timestamps]
 const modelCaches = {};   // provider name -> { at, list }
 
-async function verifyUser(req) {
-  const h = String(req.headers.authorization || '');
-  const token = h.startsWith('Bearer ') ? h.slice(7).trim() : '';
-  if (!token) return null;
-  const cached = tokenCache.get(token);
-  if (cached && cached.exp > Date.now()) return cached.uid;
-  const r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${FIREBASE_API_KEY}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ idToken: token })
-  });
-  if (!r.ok) return null;
-  const data = await r.json();
-  const user = data.users && data.users[0];
-  if (!user) return null;
-  if (tokenCache.size > 500) tokenCache.clear();
-  tokenCache.set(token, { uid: user.localId, exp: Date.now() + 5 * 60e3 });
-  return user.localId;
+// Get the user's IP address (Vercel passes this in headers)
+function getClientIp(req) {
+  const forwarded = req.headers['x-forwarded-for'];
+  return forwarded ? forwarded.split(',')[0].trim() : req.socket.remoteAddress;
 }
 
-function rateLimited(uid) {
+function rateLimited(ip) {
   const now = Date.now();
-  const list = (hits.get(uid) || []).filter((t) => now - t < RATE_WINDOW);
-  if (list.length >= RATE_LIMIT) { hits.set(uid, list); return true; }
-  list.push(now); hits.set(uid, list);
+  const list = (hits.get(ip) || []).filter((t) => now - t < RATE_WINDOW);
+  if (list.length >= RATE_LIMIT) { hits.set(ip, list); return true; }
+  list.push(now); hits.set(ip, list);
   return false;
 }
 
@@ -168,13 +149,9 @@ module.exports = async function handler(req, res) {
       return res.status(500).json({ error: 'No AI provider key (GROQ_API_KEY or GEMINI_API_KEY) is configured on the server.' });
     }
 
-    /* 1. must be a signed-in user */
-    let uid = 'anonymous';
-    if (REQUIRE_AUTH) {
-      uid = await verifyUser(req);
-      if (!uid) return res.status(401).json({ error: 'Please sign in again to use AI grading.' });
-    }
-    if (rateLimited(uid)) {
+    /* 1. Rate limit by IP instead of Firebase UID */
+    const clientIp = getClientIp(req);
+    if (rateLimited(clientIp)) {
       return res.status(429).json({ error: 'Too many grading requests. Please wait a few minutes and try again.' });
     }
 
