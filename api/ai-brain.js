@@ -1,6 +1,5 @@
 // POST /api/ai-brain  — AI proxy for theory grading
 // Vercel serverless function (CommonJS, no build step).
-// FIREBASE REMOVED. Multi-provider fallback restored. Strict tutoring feedback enabled.
 
 const GROQ_BASE = 'https://api.groq.com/openai/v1';
 const MAX_IMAGES = 3;
@@ -80,8 +79,8 @@ function buildProviders() {
 }
 
 /* ---------- small in-memory caches (per warm serverless instance) ---------- */
-const hits = new Map();         // ip -> [timestamps]
-const modelCaches = {};         // provider name -> { at, list, raw }
+const hits = new Map();         
+const modelCaches = {};         
 
 function getClientIp(req) {
   const forwarded = req.headers['x-forwarded-for'];
@@ -109,13 +108,13 @@ async function getModels(p, fresh) {
 }
 
 function parseJsonLoose(content) {
-  try { return JSON.parse(content); } catch (e) { /* try next strategy */ }
+  try { return JSON.parse(content); } catch (e) { }
   const match = String(content).match(/\{[\s\S]*\}/);
   if (match) {
-    try { return JSON.parse(match[0]); } catch (e) { /* try repair */ }
+    try { return JSON.parse(match[0]); } catch (e) { }
     try {
       return JSON.parse(match[0].replace(/\\(?!["\\\/bfnrtu])/g, '\\\\'));
-    } catch (e) { /* give up */ }
+    } catch (e) { }
   }
   throw new Error('The AI returned an invalid response format.');
 }
@@ -154,11 +153,17 @@ module.exports = async function handler(req, res) {
 
     const mathInstructions = 'IMPORTANT: If you write any math, variables, or symbols (e.g., \\lambda, \\sum, x^2, e^{-4}), you MUST wrap the entire mathematical expression in \\( and \\). Escape every backslash so the JSON stays valid.';
     
-    // NEW: Strict, mandatory tutoring instructions
+    // NEW: Check if a reference answer actually exists
+    const hasRef = referenceAnswer && referenceAnswer.trim() !== '' && referenceAnswer.trim() !== 'General knowledge';
+    
+    const refContext = hasRef 
+      ? `REFERENCE (model) ANSWER:\n"""${referenceAnswer}"""\n\n` 
+      : `NOTE: No specific reference answer was provided for this question. Evaluate the student's answer based on standard academic principles for the topic they are writing about, and provide a correct step-by-step solution.\n\n`;
+
     const tutoringInstructions = 
       'INSTRUCTIONS FOR THE "reason" FIELD (You MUST follow these exact steps):\n' +
-      '1. First, identify the student\'s mistake. If the student wrote a completely unrelated answer (e.g., they wrote about probability when the question is about calculus), explicitly state this and award 0 marks.\n' +
-      '2. Second, you MUST provide the CORRECT STEP-BY-STEP SOLUTION. Even if the student failed completely, you must show them how to actually solve the problem. Write out the formulas, the substituted values, and the final answer clearly.\n' +
+      '1. First, identify the student\'s mistake. If the student wrote a completely unrelated answer, explicitly state this and award 0 marks.\n' +
+      '2. Second, you MUST provide the CORRECT STEP-BY-STEP SOLUTION. Write out the formulas, the substituted values, and the final answer clearly. (If no reference answer was provided, you must independently solve the problem shown in the student\'s answer).\n' +
       '3. Third, explain the missing concepts or why their specific method was incorrect.\n' +
       '4. Format your explanation with clear headings or bullet points (e.g., "Error:", "Correct Solution:", "Explanation:").';
 
@@ -170,8 +175,8 @@ module.exports = async function handler(req, res) {
           ? `The ${images.length} attached images are consecutive pages of a student's HANDWRITTEN answer. Read them in order as one answer.\n`
           : 'The attached image contains a student\'s HANDWRITTEN answer.\n') +
         'Step 1: transcribe the handwriting as accurately as you can.\n' +
-        'Step 2: grade the transcribed answer against the reference answer below.\n\n' +
-        `REFERENCE (model) ANSWER:\n"""${referenceAnswer || 'General knowledge'}"""\n\n` +
+        'Step 2: grade the transcribed answer.\n\n' +
+        refContext +
         `Award a score between 0 and ${maxMarks} (decimals allowed).\n\n` +
         tutoringInstructions + '\n\n' +
         'Respond with ONLY a JSON object of the form:\n' +
@@ -185,7 +190,7 @@ module.exports = async function handler(req, res) {
     } else {
       const prompt =
         'You are a fair but rigorous examiner and tutor marking a theory question.\n\n' +
-        `REFERENCE (model) ANSWER:\n"""${referenceAnswer || 'General knowledge'}"""\n\n` +
+        refContext +
         `STUDENT ANSWER:\n"""${studentAnswer}"""\n\n` +
         `Award a score between 0 and ${maxMarks} (decimals allowed).\n\n` +
         tutoringInstructions + '\n\n' +
@@ -231,7 +236,7 @@ module.exports = async function handler(req, res) {
           
           if (!completionRes.ok) {
             let detail = '';
-            try { const j = await completionRes.json(); detail = (j.error && j.error.message) || (j[0] && j[0].error && j[0].error.message) || ''; } catch (e) { /* ignore */ }
+            try { const j = await completionRes.json(); detail = (j.error && j.error.message) || (j[0] && j[0].error && j[0].error.message) || ''; } catch (e) { }
             if (modelCaches[p.name]) modelCaches[p.name].at = 0; 
             throw new Error(`${p.name} request failed (HTTP ${completionRes.status})${detail ? ': ' + detail : ''}`);
           }
