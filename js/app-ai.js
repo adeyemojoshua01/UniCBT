@@ -1,14 +1,12 @@
 /* ============================================================
-   app-ai.js — submission, AI theory grading (text + image)
+   app-ai.js — submission, AI theory grading (Live Streaming)
    ============================================================ */
 (function () {
   'use strict';
 
   var MAX_PAGES = 3;
 
-  function pagesOf(v) {
-    return (typeof v === 'string' && v.indexOf('data:image') === 0) ? v.split('\n').filter(Boolean) : [];
-  }
+  function pagesOf(v) { return (typeof v === 'string' && v.indexOf('data:image') === 0) ? v.split('\n').filter(Boolean) : []; }
   window.CBT_PAGES = pagesOf;
 
   function draftFor(app, qId) {
@@ -28,99 +26,67 @@
 
   function formatMathForMathJax(str) {
     if (typeof str !== 'string') return str;
-    str = str.replace(/\\\s+\(/g, '\\(').replace(/\\\s+\)/g, '\\)');
-    str = str.replace(/\\\s+\[/g, '\\[').replace(/\\\s+\]/g, '\\]');
-    str = str.replace(/\$\$([\s\S]*?)\$\$/g, '\\[$1\\]');
-    str = str.replace(/\$([^\$]+?)\$/g, '\\($1\\)');
-    
-    var lines = str.split('\n');
-    var formattedLines = lines.map(function(line) {
-      if (!line.trim()) return line;
+    str = str.replace(/\\\s+\(/g, '\\(').replace(/\\\s+\)/g, '\\)').replace(/\\\s+\[/g, '\\[').replace(/\\\s+\]/g, '\\]');
+    str = str.replace(/\$\$([\s\S]*?)\$\$/g, '\\[$1\\]').replace(/\$([^\$]+?)\$/g, '\\($1\\)');
+    return str.split('\n').map(function(line) {
+      var trimmed = line.trim();
+      if (!trimmed) return line;
       if (line.indexOf('\\(') !== -1 || line.indexOf('\\[') !== -1 || line.indexOf('$$') !== -1) return line;
-      
       var hasLatex = /\\[a-zA-Z]+/.test(line);
       var hasMathSymbols = /[\^_]|[=<>]|\b(sin|cos|tan|csc|sec|cot|log|ln)\b/i.test(line);
-
       if (hasLatex || hasMathSymbols) {
         var listMatch = line.match(/^(\d+\.\s+|[a-z]\)\s+|[-*]\s+)(.*)/i);
         if (listMatch) return listMatch[1] + '\\( ' + listMatch[2].trim() + ' \\)';
         return '\\( ' + line.trim() + ' \\)';
       }
       return line;
-    });
-    return formattedLines.join('\n');
+    }).join('\n');
   }
 
-  function localHeuristicGrade(studentAnswer, referenceAnswer, maxMarks, isImage) {
-    return { score: 0, reason: 'AI offline. Could not evaluate.', transcription: null };
-  }
-
-  async function callAIBrain(payload) {
+  // NEW: The Streaming AI Caller
+  async function streamAIBrain(payload, onChunk) {
     var res = await fetch('/api/ai-brain', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
     });
-    if (!res.ok) throw new Error('AI service responded with ' + res.status);
-    var data = await res.json();
-    if (data && data.error) throw new Error(data.error);
-    return data;
-  }
-
-  async function gradeOrFallback(payload, studentText, reference, maxMarks) {
-    try {
-      var data = await callAIBrain(payload);
-      return {
-        score: Number(data.score) || 0,
-        reason: formatMathForMathJax(String(data.reason || '')),
-        transcription: data.transcription ? formatMathForMathJax(String(data.transcription)) : null,
-        offline: false
-      };
-    } catch (err) {
-      var fb = localHeuristicGrade(studentText, reference, maxMarks, payload && payload.isImage === true);
-      fb.offline = true;
-      return fb;
-    }
-  }
-
-  /* ============================================================
-     TYPEWRITER EFFECT FOR AI REPLIES
-     ============================================================ */
-  async function typeWriter(element, text, qId, isFinal) {
-    element.innerHTML = '';
-    var currentText = '';
-    var i = 0;
     
-    return new Promise(function(resolve) {
-      function type() {
-        if (i < text.length) {
-          currentText += text.charAt(i);
-          // We use innerText so MathJax doesn't interfere while typing
-          element.innerText = currentText; 
-          i++;
-          
-          // Scroll to bottom so user sees the text typing
-          var container = document.getElementById('app-container');
-          if (container) container.scrollTop = container.scrollHeight;
-
-          // If it hits a newline or a LaTeX command closing bracket, render math
-          if (text.charAt(i-1) === '\n' || text.charAt(i-1) === ')' || text.charAt(i-1) === ']') {
-            if (window.MathJax && window.MathJax.typesetPromise) {
-              window.MathJax.typesetPromise([element]).catch(function () {});
-            }
-          }
-          
-          setTimeout(type, 10); // Speed of typing (10ms per character)
-        } else {
-          // Done typing, do a final MathJax render to ensure everything is perfect
-          if (window.MathJax && window.MathJax.typesetPromise) {
-            window.MathJax.typesetPromise([element]).catch(function () {});
-          }
-          resolve();
-        }
+    if (!res.ok) {
+      const contentType = res.headers.get('content-type') || '';
+      if (contentType.indexOf('application/json') !== -1) {
+        const errData = await res.json();
+        throw new Error(errData.error || 'AI service error');
       }
-      type();
-    });
+      throw new Error('AI service responded with ' + res.status);
+    }
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder('utf-8');
+    let fullText = '';
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const chunk = decoder.decode(value, { stream: true });
+      fullText += chunk;
+      if (onChunk) onChunk(chunk);
+    }
+    return fullText;
+  }
+
+  // NEW: Parse the structured text (SCORE: 5 / TRANSCRIPTION: ... / FEEDBACK: ...)
+  function parseStreamedText(text) {
+    let score = 0, transcription = '', feedback = text;
+    const scoreMatch = text.match(/SCORE:\s*([\d.]+)/i);
+    if (scoreMatch) score = Number(scoreMatch[1]);
+    
+    const transMatch = text.match(/TRANSCRIPTION:\s*([\s\S]*?)(?=FEEDBACK:|$)/i);
+    if (transMatch) transcription = transMatch[1].replace(/NONE/i, '').trim();
+
+    const feedMatch = text.match(/FEEDBACK:\s*([\s\S]*)/i);
+    if (feedMatch) feedback = feedMatch[1].trim();
+
+    return { score, transcription, feedback: formatMathForMathJax(feedback) };
   }
 
   var aiMethods = {
@@ -150,23 +116,18 @@
             : { studentAnswer: userAns, referenceAnswer: reference, maxMarks: maxMarks, questionText: q.question || q.text || '' };
 
           try {
-            var result = await gradeOrFallback(payload, isImage ? '' : userAns, reference, maxMarks);
-            var score = Math.max(0, Math.min(maxMarks, Number(result.score) || 0));
+            var rawText = await streamAIBrain(payload, null); // silent stream for exam submit
+            var parsed = parseStreamedText(rawText);
+            var score = Math.max(0, Math.min(maxMarks, parsed.score));
             
-            var finalExplanation = 'Model Answer:\n\n"' + (reference || 'Evaluated based on standard principles') + '"\n\nAI Feedback: ' + result.reason +
-                (isImage ? '\n\nAI Transcription: "' + (result.transcription || 'N/A') + '"' : '');
-
             d.answerRevealed[q.id] = {
               isCorrect: score >= maxMarks * 0.4,
               score: score,
-              explanation: finalExplanation
+              explanation: 'Model Answer:\n\n"' + (reference || 'Evaluated based on standard principles') + '"\n\nAI Feedback: ' + parsed.feedback +
+                (isImage ? '\n\nAI Transcription: "' + (parsed.transcription || 'N/A') + '"' : '')
             };
           } catch (err) {
-            d.answerRevealed[q.id] = {
-              isCorrect: false,
-              score: 0,
-              explanation: 'Could not grade this answer automatically. Error: ' + err.message
-            };
+            d.answerRevealed[q.id] = { isCorrect: false, score: 0, explanation: 'Could not grade this answer automatically. Error: ' + err.message };
           }
         }
 
@@ -246,28 +207,56 @@
 
       var btn = document.getElementById('theory-text-btn-' + qId);
       var originalHTML = btn ? btn.innerHTML : '';
-      if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Thinking…'; }
-
+      
+      // --- LIVE STREAMING UI SETUP ---
+      if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> AI is typing...'; }
+      
+      // Create a live typing container
+      var liveBox = document.getElementById('ai-live-stream-' + qId);
+      if (!liveBox) {
+        liveBox = document.createElement('div');
+        liveBox.id = 'ai-live-stream-' + qId;
+        liveBox.style.cssText = 'margin-top: 15px; padding: 15px; background: rgba(0,0,0,0.2); border-radius: 12px; font-family: monospace; white-space: pre-wrap; max-height: 300px; overflow-y: auto; border-left: 3px solid var(--gold, #d9b24c);';
+        btn.parentNode.insertBefore(liveBox, btn.nextSibling);
+      }
+      liveBox.innerHTML = '<span class="blink-cursor">▋</span>';
+      
       var reference = q.explanation || q.correct || '';
       var maxMarks = q.maxMarks || 10;
+      
       try {
-        var result = await gradeOrFallback(
+        var rawText = await streamAIBrain(
           { studentAnswer: answer, referenceAnswer: reference, maxMarks: maxMarks, questionText: q.question || q.text || '' },
-          answer, reference, maxMarks
+          function(chunk) {
+            // Append text directly to the live box as it arrives
+            var cursor = liveBox.querySelector('.blink-cursor');
+            if (cursor) cursor.remove();
+            liveBox.innerText += chunk;
+            var newCursor = document.createElement('span');
+            newCursor.className = 'blink-cursor';
+            newCursor.innerText = '▋';
+            liveBox.appendChild(newCursor);
+            liveBox.scrollTop = liveBox.scrollHeight; // Auto-scroll
+          }
         );
-        var score = Math.max(0, Math.min(maxMarks, Number(result.score) || 0));
-        
-        var finalExplanation = 'Model Answer:\n\n"' + (reference || 'Evaluated based on standard principles') + '"\n\nAI Feedback: ' + result.reason;
+
+        // Streaming complete. Parse the final data.
+        var parsed = parseStreamedText(rawText);
+        var score = Math.max(0, Math.min(maxMarks, parsed.score));
 
         this.data.answerRevealed[qId] = {
           isCorrect: score >= maxMarks * 0.4,
           score: score,
-          explanation: finalExplanation
+          explanation: 'Model Answer:\n\n"' + (reference || 'Evaluated based on standard principles') + '"\n\nAI Feedback: ' + parsed.feedback
         };
         this.saveExamState();
+        
+        if (liveBox) liveBox.remove(); // Remove the live text box
         this.toast('AI grading complete: ' + score + '/' + maxMarks, 'success');
-        this.renderQuestion();
+        this.renderQuestion(); // Render final formatted result with MathJax
+        
       } catch (err) {
+        if (liveBox) liveBox.remove();
         if (btn) { btn.disabled = false; btn.innerHTML = originalHTML; }
         this.toast('Grading failed: ' + err.message, 'error');
       }
@@ -321,7 +310,18 @@
 
       var btn = document.getElementById('theory-image-btn-' + qId);
       var originalHTML = btn ? btn.innerHTML : '';
-      if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Reading image…'; }
+      
+      // --- LIVE STREAMING UI SETUP ---
+      if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> AI is reading image...'; }
+      
+      var liveBox = document.getElementById('ai-live-stream-' + qId);
+      if (!liveBox) {
+        liveBox = document.createElement('div');
+        liveBox.id = 'ai-live-stream-' + qId;
+        liveBox.style.cssText = 'margin-top: 15px; padding: 15px; background: rgba(0,0,0,0.2); border-radius: 12px; font-family: monospace; white-space: pre-wrap; max-height: 300px; overflow-y: auto; border-left: 3px solid var(--gold, #d9b24c);';
+        btn.parentNode.insertBefore(liveBox, btn.nextSibling);
+      }
+      liveBox.innerHTML = '<span class="blink-cursor">▋</span>';
 
       var isStudy = this.data.examMode === 'study';
       var timestamp = Date.now();
@@ -335,41 +335,46 @@
         if (!isStudy) {
           this.toast(pages.length > 1 ? pages.length + ' pages saved' : 'Image answer saved', 'success');
           if (btn) { btn.disabled = false; btn.innerHTML = originalHTML; }
+          if (liveBox) liveBox.remove();
           this.renderQuestion();
           return;
         }
 
         var reference = q.explanation || q.correct || '';
         var maxMarks = q.maxMarks || 10;
-        if (btn) btn.innerHTML = '<span class="spinner"></span> AI grading…';
-
-        var result = await gradeOrFallback(
+        
+        var rawText = await streamAIBrain(
           { images: pages, referenceAnswer: reference, maxMarks: maxMarks, isImage: true, questionText: q.question || q.text || '' },
-          '', reference, maxMarks
+          function(chunk) {
+            var cursor = liveBox.querySelector('.blink-cursor');
+            if (cursor) cursor.remove();
+            liveBox.innerText += chunk;
+            var newCursor = document.createElement('span');
+            newCursor.className = 'blink-cursor';
+            newCursor.innerText = '▋';
+            liveBox.appendChild(newCursor);
+            liveBox.scrollTop = liveBox.scrollHeight;
+          }
         );
+
         if (this._lastImageRequest[qId] !== timestamp) return;
 
-        var score = Math.max(0, Math.min(maxMarks, Number(result.score) || 0));
-        
-        var finalExplanation = 'Model Answer:\n\n"' + (reference || 'Evaluated based on standard principles') + '"\n\nAI Transcription: "' + (result.transcription || 'N/A') + '"\n\nAI Feedback: ' + result.reason;
+        var parsed = parseStreamedText(rawText);
+        var score = Math.max(0, Math.min(maxMarks, parsed.score));
 
         this.data.answerRevealed[qId] = {
           isCorrect: score >= maxMarks * 0.4,
           score: score,
-          explanation: finalExplanation
+          explanation: 'Model Answer:\n\n"' + (reference || 'Evaluated based on standard principles') + '"\n\nAI Transcription: "' + (parsed.transcription || 'N/A') + '"\n\nAI Feedback: ' + parsed.feedback
         };
         this.saveExamState();
-        this.toast('AI grading complete: ' + score + '/' + maxMarks, 'success');
         
-        // Start typing effect
+        if (liveBox) liveBox.remove();
+        this.toast('AI grading complete: ' + score + '/' + maxMarks, 'success');
         this.renderQuestion();
-        setTimeout(() => {
-          var explBox = document.querySelector('.explanation-box');
-          if (explBox) typeWriter(explBox, finalExplanation);
-        }, 300);
-
       } catch (err) {
         if (this._lastImageRequest[qId] !== timestamp) return;
+        if (liveBox) liveBox.remove();
         if (btn) { btn.disabled = false; btn.innerHTML = originalHTML; }
         this.toast('Image upload failed: ' + err.message, 'error');
       }
@@ -388,19 +393,6 @@
         var id = Number(el.id.replace('theory-image-preview-container-', ''));
         if (!isNaN(id)) self.paintTheoryPages(id);
       });
-      
-      // Hook into the explanation box to use typeWriter if it exists
-      setTimeout(() => {
-        var explBox = document.querySelector('.explanation-box');
-        if (explBox && explBox.getAttribute('data-typing') !== 'true') {
-           var text = explBox.innerText;
-           if (text) {
-             explBox.setAttribute('data-typing', 'true');
-             typeWriter(explBox, text);
-           }
-        }
-      }, 100);
-
       return r;
     };
   })();
