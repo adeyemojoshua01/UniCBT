@@ -89,9 +89,7 @@
         var opts = d.options || {};
         var answerIsImage = typeof d.userAnswer === 'string' && d.userAnswer.indexOf('data:image') === 0;
         var yourAnswerHtml = answerIsImage
-          ? '<div class="flex flex-wrap gap-2">' + d.userAnswer.split('\n').filter(Boolean).map(function (src, pi) {
-              return '<img src="' + src + '" alt="Your submitted answer, page ' + (pi + 1) + '" class="max-h-64 rounded-lg border border-gray-200">';
-            }).join('') + '</div>'
+          ? '<img src="' + d.userAnswer + '" alt="Your submitted answer" class="max-h-64 rounded-lg border border-gray-200">'
           : '<div class="text-sm text-gray-700 whitespace-pre-wrap break-words">' + self.esc(d.userAnswer) + '</div>';
         var showCorrectPanel = !(d.isCorrect && d.questionType !== 'theory');
         var correctPanel = '<div class="rounded-xl border border-green-200 bg-green-50 p-3">' +
@@ -118,7 +116,7 @@
 
         var explanation = d.explanation
           ? '<div class="mt-3"><div class="text-[11px] font-extrabold uppercase tracking-wider text-gray-500 mb-1">📚 Explanation</div>' +
-            '<div class="explanation-box whitespace-pre-wrap break-words">' + self.esc(d.explanation) +
+            '<div class="explanation-box whitespace-pre-wrap break-words">' + self.richText(d.explanation) +
             '<button onclick="app.openFullScreenExplanation(this)" class="fullscreen-explain-btn blink-btn"><i class="fas fa-expand"></i> View in full screen</button></div></div>'
           : '';
 
