@@ -15,17 +15,21 @@
 
   /* ---------- per-account data swap (reloads the page when the account changes) ---------- */
   function stash(uid) {
-    USER_KEYS.forEach(function (k) {
+    window.__atlasNoTrack = true;
+    USER_KEYS.concat(USER_KEYS.map(function (k) { return 'atlas_ts_' + k; })).forEach(function (k) {
       var v = ls.get(k);
       if (v !== null) ls.set('atlas_u_' + uid + '_' + k, v); else ls.del('atlas_u_' + uid + '_' + k);
       ls.del(k);
     });
+    window.__atlasNoTrack = false;
   }
   function restore(uid) {
-    USER_KEYS.forEach(function (k) {
+    window.__atlasNoTrack = true;
+    USER_KEYS.concat(USER_KEYS.map(function (k) { return 'atlas_ts_' + k; })).forEach(function (k) {
       var v = ls.get('atlas_u_' + uid + '_' + k);
       if (v !== null) { ls.set(k, v); ls.del('atlas_u_' + uid + '_' + k); }
     });
+    window.__atlasNoTrack = false;
   }
   function enter(user) {
     var active = ls.get('atlas_active_uid');
@@ -37,11 +41,20 @@
     }
     ls.set('atlas_email', user.email || '');
     ls.set('atlas_name', user.displayName || (user.email || '').split('@')[0]);
-    html.classList.add('atlas-authed');
-    if (gate) gate.remove();
-    document.dispatchEvent(new Event('atlas-signed-in'));
+    if (html.classList.contains('atlas-authed')) return;
+    function ready() { html.classList.add('atlas-authed'); if (gate) gate.remove(); document.dispatchEvent(new Event('atlas-signed-in')); }
+    var body = document.getElementById('au-body');
+    if (body) body.innerHTML = '<h2>Syncing your data…</h2><p class="au-sub">Just a moment.</p>';
+    if (!window.atlasSync) { ready(); return; }
+    atlasSync.start(user).then(function (changed) {
+      if (changed && !sessionStorage.getItem('atlas_sync_reload')) { sessionStorage.setItem('atlas_sync_reload', '1'); location.reload(); return; }
+      sessionStorage.removeItem('atlas_sync_reload'); ready();
+    });
   }
   function leave() {
+    return (window.atlasSync ? atlasSync.flush() : Promise.resolve()).then(doLeave);
+  }
+  function doLeave() {
     var uid = ls.get('atlas_active_uid');
     if (uid) { stash(uid); ls.del('atlas_active_uid'); }
     return auth ? auth.signOut().catch(function () {}).then(function () { location.reload(); }) : location.reload();
@@ -172,6 +185,20 @@
     }
     firebase.initializeApp(CFG); auth = firebase.auth();
     auth.getRedirectResult().catch(function () {});
+    /* attach the signed-in user's token to AI grading calls (no change needed in app-ai.js) */
+    var _fetch = window.fetch.bind(window);
+    window.fetch = function (input, init) {
+      var url = typeof input === 'string' ? input : (input && input.url) || '';
+      if (url.indexOf('/api/ai-brain') === -1 || !auth.currentUser) return _fetch(input, init);
+      return auth.currentUser.getIdToken().then(function (tok) {
+        init = init || {};
+        var h = new Headers(init.headers || (typeof input !== 'string' && input.headers) || {});
+        h.set('Authorization', 'Bearer ' + tok);
+        init.headers = h;
+        return _fetch(input, init);
+      }).catch(function () { return _fetch(input, init); });
+    };
+
     var first = true;
     auth.onAuthStateChanged(function (user) {
       if (!user) { if (first) show('in'); first = false; html.classList.remove('atlas-authed'); if (!document.getElementById('atlas-auth')) build(), show('in'); return; }
