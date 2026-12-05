@@ -80,7 +80,9 @@
 
       if (isStudy && revealed && revealed.score !== undefined) {
         var submitted = answer && String(answer).startsWith('data:image')
-          ? '<img src="' + answer + '" alt="Submitted answer" class="max-h-64 rounded-lg border border-gray-200">'
+          ? '<div class="flex flex-wrap gap-2">' + String(answer).split('\n').filter(Boolean).map(function (src, pi) {
+              return '<img src="' + src + '" alt="Submitted answer, page ' + (pi + 1) + '" class="max-h-64 rounded-lg border border-gray-200">';
+            }).join('') + '</div>'
           : '<div class="text-sm text-gray-700 whitespace-pre-wrap break-words bg-white rounded-lg border border-gray-200 p-3">' + app.esc(answer || 'No answer submitted') + '</div>';
         return '<div class="mt-4 rounded-xl border-2 border-purple-300 bg-purple-50 p-4">' +
           '<div class="flex items-center justify-between gap-2 flex-wrap">' +
