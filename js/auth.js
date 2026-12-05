@@ -1,4 +1,4 @@
-v/* auth.js — email + password login (Firebase Auth). Load BEFORE the app scripts.
+/* auth.js — email + password login (Firebase Auth). Load BEFORE the app scripts.
    - blocks the app until the user is signed in (and verified, if required)
    - keeps each account's scores / bookmarks / highlights separate on a shared phone */
 (function () {
