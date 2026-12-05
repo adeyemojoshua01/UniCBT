@@ -26,43 +26,32 @@
     });
   }
 
-  // Helper: Ensure math renders correctly
   function formatMathForMathJax(str) {
     if (typeof str !== 'string') return str;
-    
-    // 1. Convert $$ ... $$ to \[ ... \]
     str = str.replace(/\$\$([\s\S]*?)\$\$/g, '\\[$1\\]');
-    
-    // 2. Convert $ ... $ to \( ... \)
     str = str.replace(/\$([^\$]+?)\$/g, '\\($1\\)');
-
-    // 3. Fallback: If the AI forgot delimiters but used raw LaTeX (e.g., \lambda, \sum, ^{...}), 
-    // wrap the whole line containing the command in \( ... \) so MathJax renders it.
     str = str.split('\n').map(function(line) {
       var trimmed = line.trim();
       if (!trimmed) return line;
-      
       var hasMath = /\\[a-zA-Z]+/.test(trimmed) || /\^\{[^}]+\}/.test(trimmed) || /_\{[^}]+\}/.test(trimmed);
       var isWrapped = trimmed.indexOf('\\(') !== -1 || trimmed.indexOf('\\[') !== -1 || trimmed.indexOf('$$') !== -1;
-      
-      if (hasMath && !isWrapped) {
-        return '\\( ' + trimmed + ' \\)';
-      }
+      if (hasMath && !isWrapped) return '\\( ' + trimmed + ' \\)';
       return line;
     }).join('\n');
-
     return str;
   }
 
   function localHeuristicGrade(studentAnswer, referenceAnswer, maxMarks, isImage) {
     if (isImage) {
       return {
-        score: Math.round(Number(maxMarks || 10) * 0.6),
-        reason: 'Offline heuristic assessment (AI proxy unavailable). The photograph was received and compressed. Vision transcription and a detailed rubric comparison require the /api/ai-brain Groq proxy. Provisional credit assumes a complete handwritten attempt that references the model answer.',
-        transcription: 'Handwriting transcription unavailable offline.',
+        score: 0, // Fixed: Give 0 if AI is offline instead of faking a 60%
+        reason: 'The AI grading service is currently unreachable. Please check your internet connection and try submitting the image again. (No marks awarded because the AI could not verify your work).',
+        transcription: 'Transcription unavailable offline.',
         imageFallback: true
       };
     }
+    
+    // Stricter text fallback
     var ref = String(referenceAnswer || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ');
     var stu = String(studentAnswer || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ');
     var refWords = ref.split(/\s+/).filter(function (w) { return w.length > 3; });
@@ -70,6 +59,12 @@
     var uniqueRef = refWords.filter(function (w, i) { return refWords.indexOf(w) === i; });
     var hits = uniqueRef.filter(function (w) { return stuWords.indexOf(w) !== -1; }).length;
     var coverage = uniqueRef.length ? hits / uniqueRef.length : 0;
+    
+    // If less than 20% of the key words match, give 0.
+    if (coverage < 0.2) {
+      return { score: 0, reason: 'The AI grading service is unreachable, and your answer does not appear to match the key concepts of the model answer.', transcription: null };
+    }
+
     var depth = Math.min(1, stuWords.length / 18);
     var ratio = Math.max(0, Math.min(1, coverage * 0.65 + depth * 0.35));
     var score = Math.round(ratio * Number(maxMarks || 10));
@@ -139,7 +134,6 @@
             var result = await gradeOrFallback(payload, isImage ? '' : userAns, reference, maxMarks);
             var score = Math.max(0, Math.min(maxMarks, Number(result.score) || 0));
             
-            // Format the entire explanation here so both the reference and AI text get math rendering
             var finalExplanation = formatMathForMathJax('Model Answer:\n\n"' + reference + '"\n\nAI Feedback: ' + result.reason +
                 (isImage ? '\n\nAI Transcription: "' + (result.transcription || 'N/A') + '"' : ''));
 
@@ -394,7 +388,7 @@
         }
         if (needsRender) {
           clearTimeout(mathTimeout);
-          mathTimeout = setTimeout(renderMath, 150); // 150ms delay ensures text is fully inserted before rendering
+          mathTimeout = setTimeout(renderMath, 150); 
         }
       });
       
