@@ -1,6 +1,6 @@
 // POST /api/ai-brain  — AI proxy for theory grading
 // Vercel serverless function (CommonJS, no build step).
-// FIREBASE REMOVED. Multi-provider fallback restored. Detailed tutoring feedback enabled.
+// FIREBASE REMOVED. Multi-provider fallback restored. Strict tutoring feedback enabled.
 
 const GROQ_BASE = 'https://api.groq.com/openai/v1';
 const MAX_IMAGES = 3;
@@ -154,17 +154,18 @@ module.exports = async function handler(req, res) {
 
     const mathInstructions = 'IMPORTANT: If you write any math, variables, or symbols (e.g., \\lambda, \\sum, x^2, e^{-4}), you MUST wrap the entire mathematical expression in \\( and \\). Escape every backslash so the JSON stays valid.';
     
+    // NEW: Strict, mandatory tutoring instructions
     const tutoringInstructions = 
-      'INSTRUCTIONS FOR FEEDBACK:\n' +
-      '1. If the student\'s answer is completely unrelated to the reference answer (e.g., the reference is about calculus, but the student wrote about probability), you MUST award a score of 0 and explain the topic mismatch.\n' +
-      '2. In the "reason" field, act as a helpful tutor. Explicitly point out the specific mistake(s) the student made.\n' +
-      '3. Break down the calculation or logic step-by-step to show them how to arrive at the correct answer.\n' +
-      '4. Format your explanation clearly using bullet points or numbered steps where appropriate.';
+      'INSTRUCTIONS FOR THE "reason" FIELD (You MUST follow these exact steps):\n' +
+      '1. First, identify the student\'s mistake. If the student wrote a completely unrelated answer (e.g., they wrote about probability when the question is about calculus), explicitly state this and award 0 marks.\n' +
+      '2. Second, you MUST provide the CORRECT STEP-BY-STEP SOLUTION. Even if the student failed completely, you must show them how to actually solve the problem. Write out the formulas, the substituted values, and the final answer clearly.\n' +
+      '3. Third, explain the missing concepts or why their specific method was incorrect.\n' +
+      '4. Format your explanation with clear headings or bullet points (e.g., "Error:", "Correct Solution:", "Explanation:").';
 
     if (isImage) {
       const many = images.length > 1;
       const prompt =
-        'You are a fair but rigorous examiner.\n' +
+        'You are a fair but rigorous examiner and tutor.\n' +
         (many
           ? `The ${images.length} attached images are consecutive pages of a student's HANDWRITTEN answer. Read them in order as one answer.\n`
           : 'The attached image contains a student\'s HANDWRITTEN answer.\n') +
@@ -183,7 +184,7 @@ module.exports = async function handler(req, res) {
       }];
     } else {
       const prompt =
-        'You are a fair but rigorous examiner marking a theory question.\n\n' +
+        'You are a fair but rigorous examiner and tutor marking a theory question.\n\n' +
         `REFERENCE (model) ANSWER:\n"""${referenceAnswer || 'General knowledge'}"""\n\n` +
         `STUDENT ANSWER:\n"""${studentAnswer}"""\n\n` +
         `Award a score between 0 and ${maxMarks} (decimals allowed).\n\n` +
