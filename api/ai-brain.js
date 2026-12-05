@@ -67,8 +67,8 @@ module.exports = async function handler(req, res) {
     let model;
     let messages;
 
-    // The instructions now explicitly tell the AI to use \( ... \) and \[ ... \] for MathJax
-    const mathInstructions = 'If you write math, use LaTeX. Wrap inline math in \\( and \\) and block math in \\[ and \\]. Escape every backslash so the JSON stays valid.';
+    // STRICTER MATH INSTRUCTIONS FOR THE AI
+    const mathInstructions = 'IMPORTANT: If you write any math, variables, or symbols (e.g., \\lambda, \\sum, x^2, e^{-4}), you MUST wrap the entire mathematical expression in \\( and \\). For example: \\( \\lambda = 4 \\) or \\( P(x=5) = e^{-4} \\). Escape every backslash so the JSON stays valid.';
 
     if (isImage) {
       model = VISION_PREFERENCE.find((m) => availableModels.includes(m));
