@@ -88,7 +88,7 @@
           '<span class="px-3 py-1 rounded-lg bg-purple-600 text-white text-sm font-extrabold">' + revealed.score + ' / ' + maxMarks + '</span></div>' +
           '<div class="mt-3"><div class="text-[11px] uppercase tracking-wider font-bold text-purple-700 mb-1">Your submitted answer</div>' + submitted + '</div>' +
           '<div class="mt-3"><div class="text-[11px] uppercase tracking-wider font-bold text-purple-700 mb-1">Model answer &amp; AI feedback</div>' +
-          '<div class="explanation-box text-sm">' + app.esc(revealed.explanation || '').replace(/\n/g, '<br>') + '</div></div>' +
+          '<div class="explanation-box text-sm">' + app.richText(revealed.explanation || '').replace(/\n/g, '<br>') + '</div></div>' +
           '<button onclick="app.openFullScreenExplanation(this)" class="fullscreen-explain-btn blink-btn"><i class="fas fa-expand"></i> View in full screen</button>' +
           '</div>';
       }
