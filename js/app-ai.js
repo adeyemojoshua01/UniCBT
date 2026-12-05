@@ -113,19 +113,39 @@
     return fullText;
   }
 
-  function parseStreamedText(text) {
-    let score = 0, transcription = '', feedback = text;
-    const scoreMatch = text.match(/SCORE:\s*([\d.]+)/i);
-    if (scoreMatch) score = Number(scoreMatch[1]);
-    
-    const transMatch = text.match(/TRANSCRIPTION:\s*([\s\S]*?)(?=FEEDBACK:|$)/i);
-    if (transMatch) transcription = transMatch[1].replace(/NONE/i, '').trim();
-
-    const feedMatch = text.match(/FEEDBACK:\s*([\s\S]*)/i);
-    if (feedMatch) feedback = feedMatch[1].trim();
-
-    return { score, transcription, feedback: formatMathForMathJax(feedback) };
+  /* collapse a line the model repeated over and over (keeps at most 2 in a row) */
+  function dedupeLines(text) {
+    var out = [], prev = null, run = 0;
+    String(text).split('\n').forEach(function (l) {
+      var k = l.trim();
+      if (k && k === prev) { run++; if (run >= 2) return; } else { run = 0; prev = k; }
+      out.push(l);
+    });
+    return out.join('\n');
   }
+
+  function parseStreamedText(raw) {
+    var text = dedupeLines(raw).replace(/\\+\s*$/, '');          /* also drops a half-written trailing backslash */
+    var score = 0, transcription = '', feedback = '';
+    var scoreMatch = text.match(/SCORE:\s*([\d.]+)/i);
+    if (scoreMatch) score = Number(scoreMatch[1]);
+
+    var transMatch = text.match(/TRANSCRIPTION:\s*([\s\S]*?)(?=\n\s*FEEDBACK:|$)/i);
+    if (transMatch) transcription = transMatch[1].replace(/^\s*NONE\s*$/i, '').trim();
+    if (transcription.length > 1500) transcription = transcription.slice(0, 1500).replace(/\s+\S*$/, '') + ' …';
+
+    var feedMatch = text.match(/FEEDBACK:\s*([\s\S]*)/i);
+    if (feedMatch) {
+      feedback = feedMatch[1].trim();
+    } else if (transMatch) {
+      feedback = 'The AI marked this answer, but its written feedback was cut off. Grade it again if you want the full explanation.';
+    } else {
+      feedback = text.replace(/SCORE:\s*[\d.]+/i, '').trim();        /* model ignored the format: show what it wrote */
+    }
+    if (feedback.length > 4000) feedback = feedback.slice(0, 4000).replace(/\s+\S*$/, '') + ' …';
+    return { score: score, transcription: formatMathForMathJax(transcription), feedback: formatMathForMathJax(feedback) };
+  }
+  window.CBT_parseStream = parseStreamedText;
 
   var aiMethods = {
     submitTest: async function () {
