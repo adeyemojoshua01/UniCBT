@@ -343,3 +343,7 @@ html:not(.atlas-authed) body > *:not(#atlas-auth):not(script):not(link):not(styl
 #atlas-auth .au-google:hover { box-shadow: 0 10px 24px -12px rgba(0,0,0,.5); transform: translateY(-1px); }
 #atlas-auth .au-or { display: flex; align-items: center; gap: 12px; margin: 20px 0 18px; font-size: .74rem; letter-spacing: .06em; color: var(--vellum-lo); }
 #atlas-auth .au-or::before, #atlas-auth .au-or::after { content: ""; flex: 1; height: 1px; background: var(--rule); }
+
+#atlas-account-menu .am-name { margin: 6px 0 0; font-family: var(--display); font-size: 1.2rem; font-weight: 500; color: var(--vellum); }
+#atlas-account-menu .am-mail { margin-top: 2px; font-size: .82rem; font-weight: 500; color: var(--vellum-lo); }
+.atlas-hello { font-size: .95rem; font-weight: 600; letter-spacing: .02em; color: var(--gold); margin-bottom: 14px; }
