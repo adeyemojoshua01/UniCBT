@@ -3,7 +3,8 @@ const GROQ_BASE = 'https://api.groq.com/openai/v1';
 const MAX_IMAGES = 3;
 const MAX_TEXT = 8000;
 const RATE_LIMIT = 40;            
-const RATE_WINDOW = 10 * 60e3;    
+const RATE_WINDOW = 10 * 60e3;
+const MAX_OUT = 7000;             // stop a runaway answer after this many characters    
 
 const VISION_PREFERENCE = ['qwen/qwen3.8-27b', 'meta-models/muse-spark-open', 'meta-llama/llama-4-maverick-17b-128e-instruct', 'meta-llama/llama-4-scout-17b-16e-instruct'];
 const TEXT_PREFERENCE = ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant', 'mixtral-8x7b-32768', 'gemma2-9b-it'];
@@ -79,7 +80,9 @@ module.exports = async function handler(req, res) {
       'Respond in EXACTLY this format (no JSON, no markdown code blocks):\n' +
       'SCORE: <number>\n' +
       'TRANSCRIPTION: <what the student wrote, or NONE if text>\n' +
-      'FEEDBACK:\n<your detailed, step-by-step feedback here. Act as a tutor.>';
+      'FEEDBACK:\n<your step-by-step feedback here. Act as a tutor.>\n\n' +
+      'LENGTH RULES: Never repeat a line, step or equation. Copy at most the first 15 lines of the student\'s working into TRANSCRIPTION and summarise the rest in one short line. ' +
+      'Keep FEEDBACK under 250 words, and always finish with the FEEDBACK section.';
 
     if (isImage) {
       const many = images.length > 1;
@@ -120,7 +123,7 @@ module.exports = async function handler(req, res) {
       for (let i = 0; i < candidates.length && !streamSuccess; i++) {
         if (Date.now() - started > budget) break;
         try {
-          const payload = { model: candidates[i], messages, max_tokens: isImage ? 1600 : 1200, temperature: 0.1, stream: true };
+          const payload = { model: candidates[i], messages, max_tokens: isImage ? 1100 : 900, temperature: 0.1, stream: true };
           
           const ctl = new AbortController();
           const timer = setTimeout(() => ctl.abort(), 20000); 
@@ -143,6 +146,7 @@ module.exports = async function handler(req, res) {
           const reader = completionRes.body.getReader();
           const decoder = new TextDecoder('utf-8');
           let buffer = '';
+          let lineBuf = '', lastLine = '', repeats = 0, outLen = 0, stopped = false;
 
           while (true) {
             const { done, value } = await reader.read();
@@ -160,10 +164,25 @@ module.exports = async function handler(req, res) {
                 try {
                   const data = JSON.parse(line.slice(6));
                   const content = data.choices[0].delta.content || '';
-                  if (content) res.write(content);
+                  if (content) {
+                    res.write(content);
+                    outLen += content.length;
+                    /* runaway-answer guard: the same line again and again, or far too long */
+                    lineBuf += content;
+                    let nl;
+                    while ((nl = lineBuf.indexOf('\n')) >= 0) {
+                      const ln = lineBuf.slice(0, nl).trim();
+                      lineBuf = lineBuf.slice(nl + 1);
+                      if (!ln) continue;
+                      if (ln === lastLine) repeats++; else { repeats = 0; lastLine = ln; }
+                      if (repeats >= 3) stopped = true;
+                    }
+                    if (outLen > MAX_OUT) stopped = true;
+                  }
                 } catch (e) { /* Ignore */ }
               }
             }
+            if (stopped) { try { await reader.cancel(); } catch (e) { /* ignore */ } break; }
           }
           
           res.end();
