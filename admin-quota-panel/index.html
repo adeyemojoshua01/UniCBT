@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Quota Tracker</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    body { background-color: #0b1120; color: #f8fafc; font-family: 'Inter', system-ui, sans-serif; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 1rem; box-shadow: 0 10px 25px -5px rgba(0,0,0,0.5); }
+    .stat-value { font-size: 2rem; font-weight: 800; font-family: monospace; }
+  </style>
+</head>
+<body class="p-6 md:p-12 min-h-screen">
+  
+  <div class="max-w-6xl mx-auto">
+    <!-- Header & Login -->
+    <header class="flex flex-col md:flex-row justify-between items-center mb-10 gap-4">
+      <div>
+        <h1 class="text-3xl font-bold"><i class="fas fa-satellite-dish text-emerald-400 mr-3"></i>AI Quota Tracker</h1>
+        <p class="text-gray-400 mt-1">Monitor API limits across your providers.</p>
+      </div>
+      
+      <div id="login-area" class="flex gap-2">
+        <input type="password" id="admin-password" placeholder="Admin Password" class="bg-slate-800 border border-slate-600 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-emerald-500">
+        <button onclick="fetchQuotas()" class="bg-emerald-600 hover:bg-emerald-500 px-6 py-2 rounded-lg font-bold transition">Connect</button>
+      </div>
+    </header>
+
+    <!-- Error Message -->
+    <div id="error-msg" class="hidden bg-red-900/50 border border-red-500 text-red-200 p-4 rounded-lg mb-6"></div>
+
+    <!-- Dashboard Grid -->
+    <div id="dashboard" class="hidden grid grid-cols-1 md:grid-cols-2 gap-6">
+      
+      <!-- Groq Card -->
+      <div class="card p-6">
+        <div class="flex justify-between items-start mb-4">
+          <h2 class="text-xl font-bold text-white"><i class="fas fa-bolt text-orange-400 mr-2"></i>Groq</h2>
+          <span id="groq-status" class="px-3 py-1 rounded-full text-xs font-bold bg-gray-700">Loading...</span>
+        </div>
+        <div id="groq-body" class="space-y-3 text-sm text-gray-300"></div>
+      </div>
+
+      <!-- Gemini Card -->
+      <div class="card p-6">
+        <div class="flex justify-between items-start mb-4">
+          <h2 class="text-xl font-bold text-white"><i class="fas fa-gem text-blue-400 mr-2"></i>Google Gemini</h2>
+          <span id="gemini-status" class="px-3 py-1 rounded-full text-xs font-bold bg-gray-700">Loading...</span>
+        </div>
+        <div id="gemini-body" class="space-y-3 text-sm text-gray-300"></div>
+      </div>
+
+      <!-- OpenRouter Card -->
+      <div class="card p-6">
+        <div class="flex justify-between items-start mb-4">
+          <h2 class="text-xl font-bold text-white"><i class="fas fa-network-wired text-purple-400 mr-2"></i>OpenRouter</h2>
+          <span id="openrouter-status" class="px-3 py-1 rounded-full text-xs font-bold bg-gray-700">Loading...</span>
+        </div>
+        <div id="openrouter-body" class="space-y-3 text-sm text-gray-300"></div>
+      </div>
+
+      <!-- Cloudflare Card -->
+      <div class="card p-6">
+        <div class="flex justify-between items-start mb-4">
+          <h2 class="text-xl font-bold text-white"><i class="fas fa-cloud text-yellow-400 mr-2"></i>Cloudflare</h2>
+          <span id="cloudflare-status" class="px-3 py-1 rounded-full text-xs font-bold bg-gray-700">Loading...</span>
+        </div>
+        <div id="cloudflare-body" class="space-y-3 text-sm text-gray-300"></div>
+      </div>
+
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
