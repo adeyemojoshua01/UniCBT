@@ -10,4 +10,8 @@ Option: B: \\(4\\)
 Option: C: \\(2x^2\\)
 Option: D: \\(4x\\)
 Answer: A
+SubTopic: General rule
+Type: Theory
+Q002: \\(\\text{Differentiate } sec^{2}x \\)
+Answer: 
 `);
