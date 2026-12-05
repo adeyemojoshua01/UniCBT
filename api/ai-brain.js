@@ -56,7 +56,11 @@ module.exports = async function handler(req, res) {
     if (isImage ? !images.length : !studentAnswer) return res.status(400).json({ error: 'Required fields missing.' });
 
     let messages;
-    const mathInstructions = 'IMPORTANT: If you write any math, wrap the entire mathematical expression in \\( and \\).';
+    const mathInstructions =
+      'MATH FORMAT RULES: Write every formula in LaTeX. Put each complete expression inside ONE pair of \\( and \\) (inline) or \\[ and \\] (display). ' +
+      'Never put \\( or \\) inside another \\( \\) pair, and never split one expression into several pairs. ' +
+      'Write functions with a backslash and a space after commands, for example \\sin\\theta \\cos\\theta, \\frac{dy}{dx}, x^{2}. ' +
+      'Use **bold** only for short headings, and keep plain words outside the math delimiters.';
     
     const hasRef = referenceAnswer && referenceAnswer.trim() !== '' && referenceAnswer.trim() !== 'General knowledge';
     const refContext = hasRef 
