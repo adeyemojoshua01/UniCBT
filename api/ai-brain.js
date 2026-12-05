@@ -1,6 +1,6 @@
 // POST /api/ai-brain  — Groq proxy for AI theory grading
 // Vercel serverless function (CommonJS, no build step).
-// FIREBASE REMOVED. This is now a public endpoint.
+// FIREBASE AUTH REMOVED.
 
 const GROQ_BASE = 'https://api.groq.com/openai/v1';
 const MAX_IMAGES = 3;
@@ -49,7 +49,6 @@ module.exports = async function handler(req, res) {
     const { studentAnswer, referenceAnswer } = body;
     const maxMarks = Number(body.maxMarks) || 10;
     
-    // Support both the new array format and the old single image format
     let images = Array.isArray(body.images) ? body.images : (body.imageBase64 ? [body.imageBase64] : []);
     images = images.filter((u) => typeof u === 'string' && u.indexOf('data:image/') === 0).slice(0, MAX_IMAGES);
     const isImage = body.isImage === true || images.length > 0;
@@ -58,18 +57,18 @@ module.exports = async function handler(req, res) {
       return res.status(400).json({ error: isImage ? 'At least one image is required.' : 'studentAnswer is required.' });
     }
 
-    // Fetch available models
     const modelsRes = await fetch(`${GROQ_BASE}/models`, {
       headers: { Authorization: `Bearer ${apiKey}` }
     });
-    if (!modelsRes.ok) {
-      throw new Error(`Could not list Groq models (HTTP ${modelsRes.status}).`);
-    }
+    if (!modelsRes.ok) throw new Error(`Could not list Groq models (HTTP ${modelsRes.status}).`);
     const modelsJson = await modelsRes.json();
     const availableModels = (modelsJson.data || []).map((m) => m.id);
 
     let model;
     let messages;
+
+    // The instructions now explicitly tell the AI to use \( ... \) and \[ ... \] for MathJax
+    const mathInstructions = 'If you write math, use LaTeX. Wrap inline math in \\( and \\) and block math in \\[ and \\]. Escape every backslash so the JSON stays valid.';
 
     if (isImage) {
       model = VISION_PREFERENCE.find((m) => availableModels.includes(m));
@@ -89,12 +88,13 @@ module.exports = async function handler(req, res) {
         `Award a score between 0 and ${maxMarks} (decimals allowed), giving credit for correct ideas even if worded differently.\n` +
         'Respond with ONLY a JSON object of the form:\n' +
         '{"score": <number>, "reason": "<2-3 sentence feedback>", "transcription": "<what the student wrote>"}\n' +
-        'If you use LaTeX, escape every backslash so the JSON stays valid.';
+        mathInstructions;
 
       messages = [{
         role: 'user',
         content: [{ type: 'text', text: prompt }].concat(images.map((url) => ({ type: 'image_url', image_url: { url } })))
       }];
+      
     } else {
       const textModels = availableModels.filter((id) => !/vision|whisper|guard/i.test(id));
       model = TEXT_PREFERENCE.find((m) => textModels.includes(m)) || textModels[0];
@@ -108,7 +108,7 @@ module.exports = async function handler(req, res) {
         `Award a score between 0 and ${maxMarks} (decimals allowed), giving credit for correct ideas even if worded differently.\n` +
         'Respond with ONLY a JSON object of the form:\n' +
         '{"score": <number>, "reason": "<2-3 sentence feedback>"}\n' +
-        'If you use LaTeX, escape every backslash so the JSON stays valid.';
+        mathInstructions;
 
       messages = [{ role: 'user', content: prompt }];
     }
@@ -123,7 +123,7 @@ module.exports = async function handler(req, res) {
         model,
         messages,
         response_format: { type: 'json_object' },
-        max_tokens: 1400, // Increased to handle multi-page transcriptions
+        max_tokens: 1400,
         temperature: 0.1
       })
     });
