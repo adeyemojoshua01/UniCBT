@@ -28,6 +28,10 @@
 
   function formatMathForMathJax(str) {
     if (typeof str !== 'string') return str;
+    str = str.replace(/\\\s+\(/g, '\\(');
+    str = str.replace(/\\\s+\)/g, '\\)');
+    str = str.replace(/\\\s+\[/g, '\\[');
+    str = str.replace(/\\\s+\]/g, '\\]');
     str = str.replace(/\$\$([\s\S]*?)\$\$/g, '\\[$1\\]');
     str = str.replace(/\$([^\$]+?)\$/g, '\\($1\\)');
     str = str.split('\n').map(function(line) {
@@ -43,33 +47,9 @@
 
   function localHeuristicGrade(studentAnswer, referenceAnswer, maxMarks, isImage) {
     if (isImage) {
-      return {
-        score: 0, 
-        reason: 'The AI grading service is currently unreachable. Please check your internet connection and try submitting the image again. (No marks awarded because the AI could not verify your work).',
-        transcription: 'Transcription unavailable offline.',
-        imageFallback: true
-      };
+      return { score: 0, reason: 'AI offline.', transcription: 'Unavailable.', imageFallback: true };
     }
-    
-    var ref = String(referenceAnswer || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ');
-    var stu = String(studentAnswer || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ');
-    var refWords = ref.split(/\s+/).filter(function (w) { return w.length > 3; });
-    var stuWords = stu.split(/\s+/).filter(function (w) { return w.length > 3; });
-    var uniqueRef = refWords.filter(function (w, i) { return refWords.indexOf(w) === i; });
-    var hits = uniqueRef.filter(function (w) { return stuWords.indexOf(w) !== -1; }).length;
-    var coverage = uniqueRef.length ? hits / uniqueRef.length : 0;
-    
-    if (coverage < 0.2) {
-      return { score: 0, reason: 'The AI grading service is unreachable, and your answer does not appear to match the key concepts of the model answer.', transcription: null };
-    }
-
-    var depth = Math.min(1, stuWords.length / 18);
-    var ratio = Math.max(0, Math.min(1, coverage * 0.65 + depth * 0.35));
-    var score = Math.round(ratio * Number(maxMarks || 10));
-    var reason = 'Offline heuristic assessment (AI proxy unavailable). ' +
-      (hits ? 'Your response touches ' + hits + ' of the key concepts in the model answer. ' : 'No core concepts from the model answer were detected. ') +
-      'Expand your answer with definitions, the governing relationship and a short worked step to earn full marks.';
-    return { score: score, reason: reason, transcription: null };
+    return { score: 0, reason: 'AI offline. Could not evaluate.', transcription: null };
   }
 
   async function callAIBrain(payload) {
@@ -103,7 +83,6 @@
   }
 
   var aiMethods = {
-
     submitTest: async function () {
       if (this._submitting) return;
       this._submitting = true;
@@ -126,8 +105,8 @@
           var reference = q.explanation || q.correct || ''; 
 
           var payload = isImage
-            ? { images: String(userAns).split('\n').filter(Boolean).slice(0, MAX_PAGES), referenceAnswer: reference, maxMarks: maxMarks, isImage: true }
-            : { studentAnswer: userAns, referenceAnswer: reference, maxMarks: maxMarks };
+            ? { images: String(userAns).split('\n').filter(Boolean).slice(0, MAX_PAGES), referenceAnswer: reference, maxMarks: maxMarks, isImage: true, questionText: q.question || q.text || '' }
+            : { studentAnswer: userAns, referenceAnswer: reference, maxMarks: maxMarks, questionText: q.question || q.text || '' };
 
           try {
             var result = await gradeOrFallback(payload, isImage ? '' : userAns, reference, maxMarks);
@@ -232,7 +211,7 @@
       var maxMarks = q.maxMarks || 10;
       try {
         var result = await gradeOrFallback(
-          { studentAnswer: answer, referenceAnswer: reference, maxMarks: maxMarks },
+          { studentAnswer: answer, referenceAnswer: reference, maxMarks: maxMarks, questionText: q.question || q.text || '' },
           answer, reference, maxMarks
         );
         var score = Math.max(0, Math.min(maxMarks, Number(result.score) || 0));
@@ -324,7 +303,7 @@
         if (btn) btn.innerHTML = '<span class="spinner"></span> AI grading…';
 
         var result = await gradeOrFallback(
-          { images: pages, referenceAnswer: reference, maxMarks: maxMarks, isImage: true },
+          { images: pages, referenceAnswer: reference, maxMarks: maxMarks, isImage: true, questionText: q.question || q.text || '' },
           '', reference, maxMarks
         );
         if (this._lastImageRequest[qId] !== timestamp) return;
@@ -349,9 +328,7 @@
     }
   };
 
-  Object.keys(aiMethods).forEach(function (k) {
-    window.app[k] = aiMethods[k];
-  });
+  Object.keys(aiMethods).forEach(function (k) { window.app[k] = aiMethods[k]; });
 
   (function () {
     var orig = window.app.renderQuestion;
@@ -367,25 +344,19 @@
     };
   })();
 
-  /* ============================================================
-     NATIVE FILE PICKER OVERRIDE
-     ============================================================ */
   (function enableNativePicker() {
     function fixInputs() {
       document.querySelectorAll('input[type="file"]').forEach(function(input) {
-        // Remove the old popup logic and allow native picker
         if (input.accept === 'image/*' && !input.hasAttribute('capture')) {
            input.setAttribute('capture', 'environment'); 
         }
       });
     }
-    
     fixInputs();
     var observer = new MutationObserver(fixInputs);
     observer.observe(document.body, { childList: true, subtree: true });
   })();
 
-  /* TRIGGER MATHJAX RENDER DYNAMICALLY */
   (function () {
     var mathTimeout;
     function renderMath() {
@@ -393,11 +364,9 @@
         window.MathJax.typesetPromise([document.getElementById('app-container')]).catch(function () {});
       }
     }
-    
     document.addEventListener('DOMContentLoaded', function () {
       var container = document.getElementById('app-container');
       if (!container) return;
-      
       var observer = new MutationObserver(function (mutations) {
         var needsRender = false;
         for (var i = 0; i < mutations.length; i++) {
@@ -408,9 +377,7 @@
           mathTimeout = setTimeout(renderMath, 150); 
         }
       });
-      
       observer.observe(container, { childList: true, subtree: true });
     });
   })();
-
 })();
