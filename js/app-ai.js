@@ -369,6 +369,7 @@
 
   /* ============================================================
      CUSTOM IMAGE PICKER (Camera + Gallery)
+     Hooks into the file inputs dynamically and intercepts clicks.
      ============================================================ */
   (function addCustomImagePicker() {
     var modal = document.createElement('div');
@@ -399,58 +400,55 @@
 
     var activeQId = null;
 
-    document.addEventListener('click', function(e) {
-      var fileInput = e.target.tagName === 'INPUT' && e.target.type === 'file' ? e.target : null;
-      
-      if (!fileInput) {
-        var container = e.target.closest('label, div[onclick], button[onclick]');
-        if (container) {
-          if (container.tagName === 'LABEL' && container.htmlFor) {
-            var target = document.getElementById(container.htmlFor);
-            if (target && target.type === 'file') fileInput = target;
-          } else {
-            var nested = container.querySelector('input[type="file"]');
-            if (nested) fileInput = nested;
-          }
-        }
-      }
+    // Hook into the native file inputs to intercept their clicks
+    function hijackInputs() {
+      document.querySelectorAll('input[type="file"]').forEach(function(input) {
+        if (input.id && input.id.indexOf('atlas-') === 0) return; // Ignore our hidden inputs
+        if (input._atlasHijacked) return; // Already hooked
+        input._atlasHijacked = true;
 
-      if (fileInput && !fileInput.id.startsWith('atlas-') && fileInput.accept === 'image/*') {
-        var qId = null;
-        var matchId = fileInput.id.match(/(\d+)/);
-        var matchOnchange = (fileInput.getAttribute('onchange') || '').match(/(\d+)/);
-        var matchOnclick = (fileInput.getAttribute('onclick') || '').match(/(\d+)/);
-        var parentOnclick = (fileInput.closest('[onclick]') && fileInput.closest('[onclick]').getAttribute('onclick')) || '';
-        var matchParent = parentOnclick.match(/(\d+)/);
-
-        if (matchId) qId = matchId[1];
-        else if (matchOnchange) qId = matchOnchange[1];
-        else if (matchOnclick) qId = matchOnclick[1];
-        else if (matchParent) qId = matchParent[1];
-
-        if (qId) {
-          e.preventDefault();
-          e.stopPropagation();
+        input.addEventListener('click', function(e) {
+          e.preventDefault(); // Stop the native picker from opening
           
+          // Extract Question ID
+          var qId = null;
+          var matchId = input.id.match(/(\d+)/);
+          var matchOnchange = (input.getAttribute('onchange') || '').match(/(\d+)/);
+          
+          if (matchId) qId = matchId[1];
+          else if (matchOnchange) qId = matchOnchange[1];
+          
+          if (!qId) return;
+
           activeQId = qId;
           modal.style.display = 'flex';
 
           document.getElementById('atlas-cam-btn').onclick = function() { modal.style.display = 'none'; camInput.click(); };
           document.getElementById('atlas-gal-btn').onclick = function() { modal.style.display = 'none'; galInput.click(); };
           document.getElementById('atlas-cancel-btn').onclick = function() { modal.style.display = 'none'; };
-        }
-      }
-    }, true);
+        });
+      });
+    }
 
+    // Watch for new questions appearing in the DOM
+    var observer = new MutationObserver(hijackInputs);
+    observer.observe(document.body, { childList: true, subtree: true });
+    hijackInputs(); 
+
+    // Process the selected file
     function handleFile(input) {
       if (!input.files || !input.files[0] || activeQId === null) return;
       
-      // Pass the input directly to the existing app function.
-      // The app will read the file, compress it, and show it on the screen.
+      // Ensure QId is a number if it looks like one
+      var qId = isNaN(activeQId) ? activeQId : Number(activeQId);
+
+      // Pass the input directly to the app's existing function
       if (window.app && typeof window.app.previewTheoryImage === 'function') {
-         window.app.previewTheoryImage(activeQId, input);
+         window.app.previewTheoryImage(qId, input);
       }
-      input.value = '';
+      
+      input.value = ''; // Reset so it can be clicked again
+      activeQId = null; // Reset QId
     }
 
     camInput.addEventListener('change', function() { handleFile(camInput); });
