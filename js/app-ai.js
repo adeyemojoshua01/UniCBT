@@ -369,7 +369,7 @@
 
   /* ============================================================
      CUSTOM IMAGE PICKER (Camera + Gallery)
-     Hooks into the file inputs dynamically and intercepts clicks.
+     Fix: Generates a NEW input on click to bypass Android security block.
      ============================================================ */
   (function addCustomImagePicker() {
     var modal = document.createElement('div');
@@ -385,32 +385,45 @@
     `;
     document.body.appendChild(modal);
 
-    var camInput = document.createElement('input');
-    camInput.type = 'file';
-    camInput.accept = 'image/*';
-    camInput.capture = 'environment';
-    camInput.style.display = 'none';
-    document.body.appendChild(camInput);
-
-    var galInput = document.createElement('input');
-    galInput.type = 'file';
-    galInput.accept = 'image/*';
-    galInput.style.display = 'none';
-    document.body.appendChild(galInput);
-
     var activeQId = null;
+
+    // Dynamically create the input inside the button click to bypass Android WebView restrictions
+    function triggerPicker(useCamera) {
+      if (activeQId === null) return;
+
+      var input = document.createElement('input');
+      input.type = 'file';
+      input.accept = 'image/*';
+      if (useCamera) {
+        input.capture = 'environment';
+      }
+      
+      input.onchange = function() {
+        if (input.files && input.files[0]) {
+          var qId = isNaN(activeQId) ? activeQId : Number(activeQId);
+          if (window.app && typeof window.app.previewTheoryImage === 'function') {
+             window.app.previewTheoryImage(qId, input);
+          }
+        }
+        activeQId = null;
+      };
+      
+      input.click();
+    }
 
     // Hook into the native file inputs to intercept their clicks
     function hijackInputs() {
       document.querySelectorAll('input[type="file"]').forEach(function(input) {
-        if (input.id && input.id.indexOf('atlas-') === 0) return; // Ignore our hidden inputs
+        if (input.id && input.id.indexOf('atlas-') === 0) return; // Ignore our own
         if (input._atlasHijacked) return; // Already hooked
         input._atlasHijacked = true;
 
+        // Remove the capture attribute so the native menu can appear if they bypass our modal
+        input.removeAttribute('capture');
+
         input.addEventListener('click', function(e) {
-          e.preventDefault(); // Stop the native picker from opening
+          e.preventDefault(); // Stop the native picker
           
-          // Extract Question ID
           var qId = null;
           var matchId = input.id.match(/(\d+)/);
           var matchOnchange = (input.getAttribute('onchange') || '').match(/(\d+)/);
@@ -422,37 +435,26 @@
 
           activeQId = qId;
           modal.style.display = 'flex';
-
-          document.getElementById('atlas-cam-btn').onclick = function() { modal.style.display = 'none'; camInput.click(); };
-          document.getElementById('atlas-gal-btn').onclick = function() { modal.style.display = 'none'; galInput.click(); };
-          document.getElementById('atlas-cancel-btn').onclick = function() { modal.style.display = 'none'; };
         });
       });
     }
 
-    // Watch for new questions appearing in the DOM
     var observer = new MutationObserver(hijackInputs);
     observer.observe(document.body, { childList: true, subtree: true });
     hijackInputs(); 
 
-    // Process the selected file
-    function handleFile(input) {
-      if (!input.files || !input.files[0] || activeQId === null) return;
-      
-      // Ensure QId is a number if it looks like one
-      var qId = isNaN(activeQId) ? activeQId : Number(activeQId);
-
-      // Pass the input directly to the app's existing function
-      if (window.app && typeof window.app.previewTheoryImage === 'function') {
-         window.app.previewTheoryImage(qId, input);
-      }
-      
-      input.value = ''; // Reset so it can be clicked again
-      activeQId = null; // Reset QId
-    }
-
-    camInput.addEventListener('change', function() { handleFile(camInput); });
-    galInput.addEventListener('change', function() { handleFile(galInput); });
+    document.getElementById('atlas-cam-btn').onclick = function() { 
+      modal.style.display = 'none'; 
+      triggerPicker(true); 
+    };
+    document.getElementById('atlas-gal-btn').onclick = function() { 
+      modal.style.display = 'none'; 
+      triggerPicker(false); 
+    };
+    document.getElementById('atlas-cancel-btn').onclick = function() { 
+      modal.style.display = 'none'; 
+      activeQId = null;
+    };
   })();
 
   /* TRIGGER MATHJAX RENDER DYNAMICALLY */
