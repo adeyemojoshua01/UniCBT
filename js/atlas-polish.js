@@ -74,7 +74,7 @@
   }
   function wireApp() {
     ['showLanding', 'showCandidateOptions', 'showAllNotes', 'showSubjectNotes', 'showModeSelection'].forEach(function (n) {
-      wrap(n, function () { reveal(); syncDock(); setTimeout(paintVersion, 0); });
+      wrap(n, function () { reveal(); syncDock(); setTimeout(function () { paintVersion(); if (window.atlasPaintGreeting) atlasPaintGreeting(); }, 0); });
     });
     wrap('updateHeader', syncDock);
     wrap('renderQuestion', syncDock);
