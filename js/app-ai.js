@@ -26,29 +26,49 @@
     });
   }
 
+  // BULLETPROOF MATH FORMATTER
   function formatMathForMathJax(str) {
     if (typeof str !== 'string') return str;
-    str = str.replace(/\\\s+\(/g, '\\(');
-    str = str.replace(/\\\s+\)/g, '\\)');
-    str = str.replace(/\\\s+\[/g, '\\[');
-    str = str.replace(/\\\s+\]/g, '\\]');
+    
+    // 1. Fix spacing in delimiters
+    str = str.replace(/\\\s+\(/g, '\\(').replace(/\\\s+\)/g, '\\)');
+    str = str.replace(/\\\s+\[/g, '\\[').replace(/\\\s+\]/g, '\\]');
+
+    // 2. Convert standard $ delimiters
     str = str.replace(/\$\$([\s\S]*?)\$\$/g, '\\[$1\\]');
     str = str.replace(/\$([^\$]+?)\$/g, '\\($1\\)');
-    str = str.split('\n').map(function(line) {
-      var trimmed = line.trim();
-      if (!trimmed) return line;
-      var hasMath = /\\[a-zA-Z]+/.test(trimmed) || /\^\{[^}]+\}/.test(trimmed) || /_\{[^}]+\}/.test(trimmed);
-      var isWrapped = trimmed.indexOf('\\(') !== -1 || trimmed.indexOf('\\[') !== -1 || trimmed.indexOf('$$') !== -1;
-      if (hasMath && !isWrapped) return '\\( ' + trimmed + ' \\)';
+
+    // 3. Split by lines to handle line-by-line formatting
+    var lines = str.split('\n');
+    var formattedLines = lines.map(function(line) {
+      if (!line.trim()) return line;
+
+      // If the line is already wrapped in MathJax delimiters, leave it alone
+      if (line.indexOf('\\(') !== -1 || line.indexOf('\\[') !== -1 || line.indexOf('$$') !== -1) {
+        return line;
+      }
+
+      // Check if the line contains any LaTeX commands (e.g., \frac, \theta, \sin) or math symbols
+      var hasLatex = /\\[a-zA-Z]+/.test(line);
+      var hasMathSymbols = /[\^_]|[=<>]|\b(sin|cos|tan|csc|sec|cot|log|ln)\b/i.test(line);
+
+      if (hasLatex || hasMathSymbols) {
+        // If it's a list item or heading, only wrap the math part
+        var listMatch = line.match(/^(\d+\.\s+|[a-z]\)\s+|[-*]\s+)(.*)/i);
+        if (listMatch) {
+          return listMatch[1] + '\\( ' + listMatch[2].trim() + ' \\)';
+        }
+        // Otherwise, wrap the entire line
+        return '\\( ' + line.trim() + ' \\)';
+      }
+
       return line;
-    }).join('\n');
-    return str;
+    });
+
+    return formattedLines.join('\n');
   }
 
   function localHeuristicGrade(studentAnswer, referenceAnswer, maxMarks, isImage) {
-    if (isImage) {
-      return { score: 0, reason: 'AI offline.', transcription: 'Unavailable.', imageFallback: true };
-    }
     return { score: 0, reason: 'AI offline. Could not evaluate.', transcription: null };
   }
 
