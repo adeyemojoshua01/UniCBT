@@ -44,14 +44,13 @@
   function localHeuristicGrade(studentAnswer, referenceAnswer, maxMarks, isImage) {
     if (isImage) {
       return {
-        score: 0, // Fixed: Give 0 if AI is offline instead of faking a 60%
+        score: 0, 
         reason: 'The AI grading service is currently unreachable. Please check your internet connection and try submitting the image again. (No marks awarded because the AI could not verify your work).',
         transcription: 'Transcription unavailable offline.',
         imageFallback: true
       };
     }
     
-    // Stricter text fallback
     var ref = String(referenceAnswer || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ');
     var stu = String(studentAnswer || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ');
     var refWords = ref.split(/\s+/).filter(function (w) { return w.length > 3; });
@@ -60,7 +59,6 @@
     var hits = uniqueRef.filter(function (w) { return stuWords.indexOf(w) !== -1; }).length;
     var coverage = uniqueRef.length ? hits / uniqueRef.length : 0;
     
-    // If less than 20% of the key words match, give 0.
     if (coverage < 0.2) {
       return { score: 0, reason: 'The AI grading service is unreachable, and your answer does not appear to match the key concepts of the model answer.', transcription: null };
     }
@@ -125,7 +123,8 @@
 
           var isImage = String(userAns).indexOf('data:image') === 0;
           var maxMarks = q.maxMarks || 10;
-          var reference = q.explanation || q.correct || 'General knowledge';
+          var reference = q.explanation || q.correct || ''; 
+
           var payload = isImage
             ? { images: String(userAns).split('\n').filter(Boolean).slice(0, MAX_PAGES), referenceAnswer: reference, maxMarks: maxMarks, isImage: true }
             : { studentAnswer: userAns, referenceAnswer: reference, maxMarks: maxMarks };
@@ -134,7 +133,7 @@
             var result = await gradeOrFallback(payload, isImage ? '' : userAns, reference, maxMarks);
             var score = Math.max(0, Math.min(maxMarks, Number(result.score) || 0));
             
-            var finalExplanation = formatMathForMathJax('Model Answer:\n\n"' + reference + '"\n\nAI Feedback: ' + result.reason +
+            var finalExplanation = formatMathForMathJax('Model Answer:\n\n"' + (reference || 'Evaluated based on standard principles') + '"\n\nAI Feedback: ' + result.reason +
                 (isImage ? '\n\nAI Transcription: "' + (result.transcription || 'N/A') + '"' : ''));
 
             d.answerRevealed[q.id] = {
@@ -229,7 +228,7 @@
       var originalHTML = btn ? btn.innerHTML : '';
       if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Grading…'; }
 
-      var reference = q.explanation || q.correct || 'General knowledge';
+      var reference = q.explanation || q.correct || '';
       var maxMarks = q.maxMarks || 10;
       try {
         var result = await gradeOrFallback(
@@ -238,7 +237,7 @@
         );
         var score = Math.max(0, Math.min(maxMarks, Number(result.score) || 0));
         
-        var finalExplanation = formatMathForMathJax('Model Answer:\n\n"' + reference + '"\n\nAI Feedback: ' + result.reason);
+        var finalExplanation = formatMathForMathJax('Model Answer:\n\n"' + (reference || 'Evaluated based on standard principles') + '"\n\nAI Feedback: ' + result.reason);
 
         this.data.answerRevealed[qId] = {
           isCorrect: score >= maxMarks * 0.4,
@@ -320,7 +319,7 @@
           return;
         }
 
-        var reference = q.explanation || q.correct || 'General knowledge';
+        var reference = q.explanation || q.correct || '';
         var maxMarks = q.maxMarks || 10;
         if (btn) btn.innerHTML = '<span class="spinner"></span> AI grading…';
 
@@ -332,7 +331,7 @@
 
         var score = Math.max(0, Math.min(maxMarks, Number(result.score) || 0));
         
-        var finalExplanation = formatMathForMathJax('Model Answer:\n\n"' + reference + '"\n\nAI Transcription: "' + (result.transcription || 'N/A') + '"\n\nAI Feedback: ' + result.reason);
+        var finalExplanation = formatMathForMathJax('Model Answer:\n\n"' + (reference || 'Evaluated based on standard principles') + '"\n\nAI Transcription: "' + (result.transcription || 'N/A') + '"\n\nAI Feedback: ' + result.reason);
 
         this.data.answerRevealed[qId] = {
           isCorrect: score >= maxMarks * 0.4,
@@ -366,6 +365,27 @@
       });
       return r;
     };
+  })();
+
+  /* ============================================================
+     FIX: REMOVE CAMERA-ONLY RESTRICTION
+     This removes the "capture" attribute from any file inputs
+     created by app-exam.js, allowing you to upload from Gallery.
+     ============================================================ */
+  (function fixFileInputs() {
+    function unlockInputs() {
+      document.querySelectorAll('input[type="file"]').forEach(function(input) {
+        if (input.hasAttribute('capture')) {
+          input.removeAttribute('capture');
+        }
+      });
+    }
+    
+    document.addEventListener('DOMContentLoaded', function() {
+      unlockInputs();
+      var observer = new MutationObserver(unlockInputs);
+      observer.observe(document.body, { childList: true, subtree: true });
+    });
   })();
 
   /* TRIGGER MATHJAX RENDER DYNAMICALLY */
