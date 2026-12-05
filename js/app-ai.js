@@ -9,7 +9,6 @@
   function pagesOf(v) { return (typeof v === 'string' && v.indexOf('data:image') === 0) ? v.split('\n').filter(Boolean) : []; }
   window.CBT_PAGES = pagesOf;
 
-  // This ensures we are always working with a fresh array for the current question
   function draftFor(app, qId) {
     if (app._pageDraftOwner !== app.data.questions) { 
       app._pageDraft = {}; 
@@ -30,23 +29,46 @@
     });
   }
 
+  // BULLETPROOF MATH FORMATTER
   function formatMathForMathJax(str) {
     if (typeof str !== 'string') return str;
-    str = str.replace(/\\\s+\(/g, '\\(').replace(/\\\s+\)/g, '\\)').replace(/\\\s+\[/g, '\\[').replace(/\\\s+\]/g, '\\]');
-    str = str.replace(/\$\$([\s\S]*?)\$\$/g, '\\[$1\\]').replace(/\$([^\$]+?)\$/g, '\\($1\\)');
-    return str.split('\n').map(function(line) {
+    
+    // 1. Fix spaces around text (prevent "Thestudent")
+    str = str.replace(/([a-z])([A-Z])/g, '$1 $2'); // camelCase to spaces
+    str = str.replace(/\.([A-Za-z])/g, '. $1'); // dot to space
+
+    // 2. Fix spacing in delimiters
+    str = str.replace(/\\\s+\(/g, '\\(').replace(/\\\s+\)/g, '\\)');
+    str = str.replace(/\\\s+\[/g, '\\[').replace(/\\\s+\]/g, '\\]');
+
+    // 3. Convert standard $ delimiters
+    str = str.replace(/\$\$([\s\S]*?)\$\$/g, '\\[$1\\]');
+    str = str.replace(/\$([^\$]+?)\$/g, '\\($1\\)');
+
+    // 4. AGGRESSIVE LATEX CATCHER
+    // This finds any \command (like \sec, \tan, \frac) and wraps it in \( \) if it's not already wrapped.
+    str = str.replace(/(^|[^\\])(\\[a-zA-Z]+(\{[^}]*\})*)/g, function(match, prefix, latex) {
+      // If it's already inside \( ... \), don't double wrap
+      if (match.indexOf('\\(') !== -1) return match;
+      return prefix + '\\( ' + latex + ' \\)';
+    });
+
+    // 5. Catch remaining inline math (like ^2 or _1)
+    str = str.split('\n').map(function(line) {
       var trimmed = line.trim();
       if (!trimmed) return line;
-      if (line.indexOf('\\(') !== -1 || line.indexOf('\\[') !== -1 || line.indexOf('$$') !== -1) return line;
-      var hasLatex = /\\[a-zA-Z]+/.test(line);
-      var hasMathSymbols = /[\^_]|[=<>]|\b(sin|cos|tan|csc|sec|cot|log|ln)\b/i.test(line);
-      if (hasLatex || hasMathSymbols) {
+      if (line.indexOf('\\(') !== -1 || line.indexOf('\\[') !== -1) return line;
+      
+      var hasMathSymbols = /[\^_]|[=<>]/.test(line);
+      if (hasMathSymbols) {
         var listMatch = line.match(/^(\d+\.\s+|[a-z]\)\s+|[-*]\s+)(.*)/i);
         if (listMatch) return listMatch[1] + '\\( ' + listMatch[2].trim() + ' \\)';
         return '\\( ' + line.trim() + ' \\)';
       }
       return line;
     }).join('\n');
+    
+    return str;
   }
 
   async function streamAIBrain(payload, onChunk) {
@@ -232,7 +254,13 @@
           function(chunk) {
             var cursor = liveBox.querySelector('.blink-cursor');
             if (cursor) cursor.remove();
+            
+            // Add space logic to live stream to prevent words gluing together
+            if (liveBox.innerText.length > 0 && !liveBox.innerText.endsWith(' ') && !chunk.startsWith(' ')) {
+                liveBox.innerText += ' ';
+            }
             liveBox.innerText += chunk;
+            
             var newCursor = document.createElement('span');
             newCursor.className = 'blink-cursor';
             newCursor.innerText = '▋';
@@ -291,10 +319,8 @@
         var compressed = await compressImage(file, 1000, 1000, 0.7);
         var dataUrl = await readFileAsDataURL(compressed);
         
-        // This is where the append happens:
         pages.push(dataUrl);
         
-        // We also need to ensure the app's data model saves the updated array
         this.data.userAnswers[qId] = pages.join('\n');
         this.saveExamState();
         
@@ -303,7 +329,6 @@
         this.toast('Could not read that photo: ' + err.message, 'error');
       }
       
-      // Clear the input so the exact same file can be selected again if needed
       input.value = '';
     },
 
@@ -360,7 +385,12 @@
           function(chunk) {
             var cursor = liveBox.querySelector('.blink-cursor');
             if (cursor) cursor.remove();
+            
+            if (liveBox.innerText.length > 0 && !liveBox.innerText.endsWith(' ') && !chunk.startsWith(' ')) {
+                liveBox.innerText += ' ';
+            }
             liveBox.innerText += chunk;
+
             var newCursor = document.createElement('span');
             newCursor.className = 'blink-cursor';
             newCursor.innerText = '▋';
