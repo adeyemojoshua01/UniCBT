@@ -46,10 +46,14 @@
     var body = document.getElementById('au-body');
     if (body) body.innerHTML = '<h2>Syncing your data…</h2><p class="au-sub">Just a moment.</p>';
     if (!window.atlasSync) { ready(); return; }
-    atlasSync.start(user).then(function (changed) {
+    var finished = false;
+    function done(changed) {
+      if (finished) return; finished = true;
       if (changed && !sessionStorage.getItem('atlas_sync_reload')) { sessionStorage.setItem('atlas_sync_reload', '1'); location.reload(); return; }
       sessionStorage.removeItem('atlas_sync_reload'); ready();
-    });
+    }
+    setTimeout(function () { done(false); }, 8000);            /* safety net: cloud sync must never block the app */
+    try { atlasSync.start(user).then(done, function () { done(false); }); } catch (e) { done(false); }
   }
   function leave() {
     return (window.atlasSync ? atlasSync.flush() : Promise.resolve()).then(doLeave);
@@ -66,10 +70,16 @@
     'auth/invalid-credential': 'Email or password is incorrect.', 'auth/wrong-password': 'Email or password is incorrect.', 'auth/user-not-found': 'Email or password is incorrect.',
     'auth/email-already-in-use': 'An account with this email already exists. Try signing in.', 'auth/weak-password': 'Password must be at least 6 characters.',
     'auth/invalid-email': 'Please enter a valid email address.', 'auth/too-many-requests': 'Too many attempts. Wait a few minutes and try again.',
-    'auth/network-request-failed': 'No internet connection. Check your network and try again.', 'auth/user-disabled': 'This account has been disabled.', 'auth/missing-password': 'Enter your password.'
+    'auth/network-request-failed': 'No internet connection. Check your network and try again.', 'auth/user-disabled': 'This account has been disabled.', 'auth/missing-password': 'Enter your password.',
+    'auth/account-exists-with-different-credential': 'This email already has an account. Sign in with your email and password instead.',
+    'auth/operation-not-allowed': 'This sign-in method is not switched on in Firebase yet (Authentication → Sign-in method).',
+    'auth/unauthorized-domain': 'This website address is not allowed yet. Add it in Firebase → Authentication → Settings → Authorized domains.',
+    'auth/invalid-api-key': 'The Firebase settings in firebase-config.js are wrong. Copy them again from Firebase.',
+    'auth/popup-blocked': 'Your browser blocked the Google window. Allow pop-ups for this site and try again.',
+    'auth/web-storage-unsupported': 'This browser blocks the storage sign-in needs. Open the page in Chrome or Safari (not inside another app).'
   };
   function say(el, text, ok) { el.textContent = text || ''; el.className = 'au-msg' + (ok ? ' ok' : ''); }
-  function err(e) { return MSG[e && e.code] || 'Something went wrong. Please try again.'; }
+  function err(e) { return MSG[e && e.code] || ('Something went wrong' + (e && e.code ? ' (' + e.code + ')' : '') + '. Please try again.'); }
 
   function build() {
     gate = document.createElement('div'); gate.id = 'atlas-auth';
@@ -82,7 +92,7 @@
     var b = document.getElementById('au-body');
     if (view === 'verify') {
       var u = auth.currentUser;
-      b.innerHTML = '<h2>Check your inbox</h2><p class="au-sub">We sent a verification link to <b></b>. Open it, then come back here.</p>' +
+      b.innerHTML = '<h2>Check your inbox</h2><p class="au-sub">We sent a verification link to <b></b>. Open it, then come back here. If you can’t find it, check your Spam folder.</p>' +
         '<button class="au-btn" id="au-done">I’ve verified — continue</button><button class="au-link" id="au-resend">Resend email</button><button class="au-link" id="au-out">Use a different account</button><div class="au-msg" id="au-m"></div>';
       b.querySelector('b').textContent = u.email;
       var m = b.querySelector('#au-m');
@@ -130,27 +140,20 @@
     };
   }
 
-    function googleSignIn(msgEl) {
+  function googleSignIn(msgEl) {
     var provider = new firebase.auth.GoogleAuthProvider();
-    provider.setCustomParameters({ prompt: 'select_account' });
-    say(msgEl, '');
-
-    // Mobile devices use Redirect to avoid popup blockers and network errors
-    var isMobile = /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-    if (isMobile) {
-      auth.signInWithRedirect(provider);
-      return;
-    }
-
-    // Desktop uses Popup
-    auth.signInWithPopup(provider).catch(function (e) {
+    provider.setCustomParameters({ prompt: 'select_account' }); /* always show the list of accounts on the phone */
+    say(msgEl, 'Opening Google…', true);
+    /* phones: full-page redirect (no popup to block). computers: popup, with redirect as the fallback */
+    if (/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) { auth.signInWithRedirect(provider).catch(function (e) { say(msgEl, err(e)); }); return; }
+    auth.signInWithPopup(provider).then(function () { say(msgEl, ''); }).catch(function (e) {
       var c = e && e.code;
-      if (c === 'auth/popup-closed-by-user' || c === 'auth/cancelled-popup-request') return;
+      if (c === 'auth/popup-closed-by-user' || c === 'auth/cancelled-popup-request') { say(msgEl, ''); return; }
       if (c === 'auth/popup-blocked' || c === 'auth/operation-not-supported-in-this-environment') { auth.signInWithRedirect(provider); return; }
-      if (c === 'auth/unauthorized-domain') { say(msgEl, 'This website address is not allowed yet. Add it in Firebase → Authentication → Settings → Authorized domains.'); return; }
       say(msgEl, err(e));
     });
   }
+
   /* ---------- account button (rail / top bar) + menu ---------- */
   function accountUI() {
     var inner = document.querySelector('header .max-w-7xl');
@@ -192,28 +195,14 @@
       return;
     }
     firebase.initializeApp(CFG); auth = firebase.auth();
-    auth.getRedirectResult().catch(function () {});
-    /* attach the signed-in user's token to AI grading calls (no change needed in app-ai.js) */
-    var _fetch = window.fetch.bind(window);
-    window.fetch = function (input, init) {
-      var url = typeof input === 'string' ? input : (input && input.url) || '';
-      if (url.indexOf('/api/ai-brain') === -1 || !auth.currentUser) return _fetch(input, init);
-      return auth.currentUser.getIdToken().then(function (tok) {
-        init = init || {};
-        var h = new Headers(init.headers || (typeof input !== 'string' && input.headers) || {});
-        h.set('Authorization', 'Bearer ' + tok);
-        init.headers = h;
-        return _fetch(input, init);
-      }).catch(function () { return _fetch(input, init); });
-    };
-
+    auth.getRedirectResult().catch(function (e) { var m = document.getElementById('au-m'); if (m) say(m, err(e)); });
     var first = true;
     auth.onAuthStateChanged(function (user) {
       if (!user) { if (first) show('in'); first = false; html.classList.remove('atlas-authed'); if (!document.getElementById('atlas-auth')) build(), show('in'); return; }
       first = false;
       if (signingUp) return;
       route(user);
-    });
+    }, function (e) { var m = document.getElementById('au-m'); if (m) say(m, err(e)); });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
