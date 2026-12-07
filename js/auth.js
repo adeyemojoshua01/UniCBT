@@ -73,6 +73,7 @@
     'auth/network-request-failed': 'No internet connection. Check your network and try again.', 'auth/user-disabled': 'This account has been disabled.', 'auth/missing-password': 'Enter your password.',
     'auth/account-exists-with-different-credential': 'This email already has an account. Sign in with your email and password instead.',
     'auth/operation-not-allowed': 'This sign-in method is not switched on in Firebase yet (Authentication → Sign-in method).',
+    'auth/missing-initial-state': 'Your browser interrupted Google sign-in. Turn off “Desktop site”, open the page in Chrome or Safari (not inside another app), or use email and password.',
     'auth/unauthorized-domain': 'This website address is not allowed yet. Add it in Firebase → Authentication → Settings → Authorized domains.',
     'auth/invalid-api-key': 'The Firebase settings in firebase-config.js are wrong. Copy them again from Firebase.',
     'auth/popup-blocked': 'Your browser blocked the Google window. Allow pop-ups for this site and try again.',
@@ -144,12 +145,12 @@
     var provider = new firebase.auth.GoogleAuthProvider();
     provider.setCustomParameters({ prompt: 'select_account' }); /* always show the list of accounts on the phone */
     say(msgEl, 'Opening Google…', true);
-    /* phones: full-page redirect (no popup to block). computers: popup, with redirect as the fallback */
-    if (/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) { auth.signInWithRedirect(provider).catch(function (e) { say(msgEl, err(e)); }); return; }
+    /* popup everywhere: it does not depend on browser storage that phones partition ("missing initial state") */
     auth.signInWithPopup(provider).then(function () { say(msgEl, ''); }).catch(function (e) {
       var c = e && e.code;
       if (c === 'auth/popup-closed-by-user' || c === 'auth/cancelled-popup-request') { say(msgEl, ''); return; }
-      if (c === 'auth/popup-blocked' || c === 'auth/operation-not-supported-in-this-environment') { auth.signInWithRedirect(provider); return; }
+      if (c === 'auth/popup-blocked') { say(msgEl, 'Your browser blocked the Google window. Allow pop-ups for this site and tap the button again.'); return; }
+      if (c === 'auth/operation-not-supported-in-this-environment') { auth.signInWithRedirect(provider).catch(function (x) { say(msgEl, err(x)); }); return; }
       say(msgEl, err(e));
     });
   }
@@ -197,6 +198,9 @@
     firebase.initializeApp(CFG); auth = firebase.auth();
     auth.getRedirectResult().catch(function (e) { var m = document.getElementById('au-m'); if (m) say(m, err(e)); });
     var first = true;
+    var body0 = document.getElementById('au-body');
+    if (body0) body0.innerHTML = '<h2>One moment…</h2><p class="au-sub">Checking your sign-in.</p>';
+    setTimeout(function () { if (first && !signingUp) { var b = document.getElementById('au-body'); if (b && b.querySelector('h2') && /One moment/.test(b.textContent)) show('in'); } }, 1500);
     auth.onAuthStateChanged(function (user) {
       if (!user) { if (first) show('in'); first = false; html.classList.remove('atlas-authed'); if (!document.getElementById('atlas-auth')) build(), show('in'); return; }
       first = false;
