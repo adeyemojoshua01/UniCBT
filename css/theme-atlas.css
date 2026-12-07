@@ -326,7 +326,15 @@ html:not(.atlas-authed) body > *:not(#atlas-auth):not(script):not(link):not(styl
 #atlas-auth .au-switch .au-link { display: inline; margin: 0; padding: 0; }
 #atlas-auth .au-msg { min-height: 20px; margin: 4px 0 14px; font-size: .85rem; color: #e57d93; line-height: 1.45; }
 #atlas-auth .au-msg.ok { color: #4cc9a0; }
-@media (max-width: 860px) { #atlas-auth { grid-template-columns: 1fr; } #atlas-auth .au-art { min-height: 34vh; border-right: 0; border-bottom: 1px solid var(--rule); padding-top: 90px; } #atlas-auth .au-art h1 { font-size: 2.6rem; margin-bottom: 12px; } #atlas-auth .au-art p { display: none; } }
+@media (max-width: 860px) {
+  #atlas-auth { grid-template-columns: 1fr; grid-template-rows: auto 1fr; align-content: start; }
+  #atlas-auth .au-art { min-height: 0; border-right: 0; border-bottom: 1px solid var(--rule); padding: 70px 24px 22px; }
+  #atlas-auth .au-brand { top: 22px; left: 24px; font-size: 1rem; }
+  #atlas-auth .au-art h1 { font-size: 1.9rem; line-height: 1.05; margin: 0; }
+  #atlas-auth .au-art h1 br { display: none; }
+  #atlas-auth .au-art p { display: none; }
+  #atlas-auth .au-panel { align-items: flex-start; padding: 24px 20px 40px; }
+}
 
 /* account button + menu */
 #atlas-account-btn { width: 46px; height: 46px; border-radius: 14px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--rule); color: var(--vellum-dim); background: transparent; cursor: pointer; margin-top: 12px; }
