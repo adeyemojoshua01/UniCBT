@@ -8,7 +8,7 @@ AUXILIARY DRAWING
 ujgbrQ0Ijkw | Auxillary Plan of a Hexagonal Pyramid
 WXW7UWEudl0 | Auxiliary Elevation of a Cube
 rIa50m89KYY | Auxiliary Plan of a Cylinder
-VsKiBf5AEUY | Auxiliary Plan of a Cone`;
+VsKiBf5AEUY | Auxiliary Plan of a Con,e`;
 
 window.CBT_SUBJECT_IMAGES = window.CBT_SUBJECT_IMAGES || {};
 window.CBT_SUBJECT_IMAGES['Engineering modeling'] = window.CBT_SUBJECT_IMAGES['Engineering modeling'] || {};
