@@ -1,7 +1,11 @@
 {
   "functions": {
-    "api/ai-brain.js": { "maxDuration": 60 }
+    "api/ai-brain.js": { "maxDuration": 60 },
+    "api/admin-stats.js": { "maxDuration": 30 }
   },
+  "headers": [
+    { "source": "/insights.html", "headers": [ { "key": "X-Robots-Tag", "value": "noindex, nofollow" }, { "key": "Cache-Control", "value": "no-store" } ] }
+  ],
   "rewrites": [
     { "source": "/__/auth/:path*", "destination": "https://academycbt-92669.firebaseapp.com/__/auth/:path*" },
     { "source": "/__/firebase/init.json", "destination": "https://academycbt-92669.firebaseapp.com/__/firebase/init.json" }
