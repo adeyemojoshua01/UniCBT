@@ -3,13 +3,11 @@ window.CBT_SUBJECT_NOTES = window.CBT_SUBJECT_NOTES || {};
 window.CBT_SUBJECT_NOTES['Engineering modeling'] = window.CBT_SUBJECT_NOTES['Engineering modeling'] || {};
 window.CBT_SUBJECT_NOTES['Engineering modeling']['Auxiliary drawing'] = `
 
-@[Auxiliary Views Problems](https://www.youtube.com/playlist?list=PLurYIdDYQfDYcxtfXmm,ii(uvIdBVdyb3PyQdCAw)
+@[Auxiliary Views Problems](https://www.youtube.com/playlist?list=PLurYIdDYQfDYcxtfXvIdBVdyb3PyQdCAw)
 ujgbrQ0Ijkw | Auxillary Plan of a Hexagonal Pyramid
 WXW7UWEudl0 | Auxiliary Elevation of a Cube
 rIa50m89KYY | Auxiliary Plan of a Cylinder
 VsKiBf5AEUY | Auxiliary Plan of a Cone
-
-
 
 -----
 ## Auxiliary Drawing 1
@@ -54,7 +52,6 @@ jOHS9hOU3Lw | ISOMETRIC PROJECTION OF TWO VIEWS OF AN OBJECT LIKE CAMERA. #engin
 PDgPkQNzQTY | FIRST AUXILIARY PLAN: Truncated Square Pyramid In Auxiliary Projection.
 CZVQM3IEF0U | 99% Don’t Know This Trick in Auxiliary Projection!
 ghdYweZaWgo | Size Confusion Solved: Full, Half, and Twice Full Explained!”
-
 
 
 `;
