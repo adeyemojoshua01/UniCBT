@@ -114,6 +114,7 @@
     var m2 = b.querySelector('#au-m'), em = b.querySelector('#au-email'), pw = b.querySelector('#au-pass'), go = b.querySelector('#au-go');
     if (note) say(m2, note, true);
     b.querySelector('#au-google').onclick = googleSignIn.bind(null, m2);
+    mountGoogleButton(0);
     if (/FBAN|FBAV|Instagram|WhatsApp|Telegram|Line\/|MicroMessenger|; wv\)/i.test(navigator.userAgent)) say(m2, 'Google sign-in may be blocked inside this app. If it fails, open this page in Chrome or Safari, or use email and password.');
     b.querySelector('#au-eye').onclick = function () { pw.type = pw.type === 'password' ? 'text' : 'password'; };
     b.querySelector('#au-swap').onclick = function () { show(up ? 'in' : 'up'); };
@@ -139,6 +140,29 @@
       var e = em.value.trim(); if (!e) { say(m2, 'Type your email above first.'); return; }
       auth.sendPasswordResetEmail(e).then(function () { say(m2, 'Password reset email sent. Check your inbox.', true); }).catch(function (x) { say(m2, err(x)); });
     };
+  }
+
+  /* Google's own "Continue with Google" button (Google Identity Services).
+     It signs in on THIS page and hands Firebase an ID token, so there is no Firebase handler page,
+     no redirect and no browser-storage problem. Used when ATLAS_GOOGLE_CLIENT_ID is set. */
+  var gsiReady = false;
+  function onGoogleCredential(resp) {
+    var m = document.getElementById('au-m');
+    if (m) say(m, 'Signing you in…', true);
+    var cred = firebase.auth.GoogleAuthProvider.credential(resp.credential);
+    auth.signInWithCredential(cred).catch(function (e) { var mm = document.getElementById('au-m'); if (mm) say(mm, err(e)); });
+  }
+  function mountGoogleButton(attempt) {
+    var id = window.ATLAS_GOOGLE_CLIENT_ID;
+    var btn = document.getElementById('au-google');
+    if (!id || !btn) return;
+    if (!(window.google && google.accounts && google.accounts.id)) { if ((attempt || 0) < 20) setTimeout(function () { mountGoogleButton((attempt || 0) + 1); }, 300); return; }
+    if (!gsiReady) { google.accounts.id.initialize({ client_id: id, callback: onGoogleCredential, auto_select: false, cancel_on_tap_outside: true }); gsiReady = true; }
+    var slot = document.createElement('div');
+    slot.className = 'au-gsi';
+    btn.parentNode.replaceChild(slot, btn);
+    var w = Math.max(240, Math.min(380, (slot.parentNode.clientWidth || 340)));
+    google.accounts.id.renderButton(slot, { type: 'standard', theme: html.getAttribute('data-theme') === 'light' ? 'outline' : 'filled_black', size: 'large', shape: 'pill', text: 'continue_with', logo_alignment: 'left', width: w });
   }
 
   function googleSignIn(msgEl) {
