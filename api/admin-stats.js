@@ -1,0 +1,90 @@
+// POST /api/admin-stats  — private usage statistics for the owner.
+// Needs these Vercel environment variables:
+//   ADMIN_PASSWORD            the password you choose for the dashboard
+//   STATS_READER_EMAIL / STATS_READER_PASSWORD   a private Firebase login that exists only for reading these statistics
+//                             (no service-account key needed)
+//   optional: FIREBASE_API_KEY, FIREBASE_PROJECT_ID (default to your AcademyCBT values)
+const crypto = require('crypto');
+const MAX_FAILS = 5, FAIL_WINDOW = 10 * 60e3, TOKEN_LIFE = 8 * 3600e3, MAX_DOCS = 5000;
+const fails = new Map();
+
+function same(a, b) { a = Buffer.from(String(a)); b = Buffer.from(String(b)); return a.length === b.length && crypto.timingSafeEqual(a, b); }
+function sign(exp, pw) { return crypto.createHmac('sha256', pw).update('admin|' + exp).digest('hex'); }
+function makeToken(pw) { const exp = Date.now() + TOKEN_LIFE; return exp + '.' + sign(exp, pw); }
+function tokenOk(tok, pw) { const [exp, sig] = String(tok || '').split('.'); return !!sig && Number(exp) > Date.now() && same(sig, sign(exp, pw)); }
+function ipOf(req) { const f = req.headers['x-forwarded-for']; return f ? f.split(',')[0].trim() : (req.socket && req.socket.remoteAddress) || 'x'; }
+function dayOf(d) { const p = (n) => ('0' + n).slice(-2); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
+
+const API_KEY = process.env.FIREBASE_API_KEY || 'AIzaSyAPMGneW4zFV-6MSiqsue5TPqG-U6HDcOM';
+const PROJECT = process.env.FIREBASE_PROJECT_ID || 'academycbt-92669';
+let reader = { token: null, exp: 0 };
+
+async function readerToken() {                       // sign in as the private "stats reader" user
+  if (reader.token && reader.exp > Date.now()) return reader.token;
+  const email = process.env.STATS_READER_EMAIL, password = process.env.STATS_READER_PASSWORD;
+  if (!email || !password) throw new Error('STATS_READER_EMAIL / STATS_READER_PASSWORD are not set in Vercel.');
+  const r = await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=' + API_KEY, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password, returnSecureToken: true })
+  });
+  const j = await r.json();
+  if (!r.ok || !j.idToken) throw new Error('The stats-reader login failed (' + ((j.error && j.error.message) || r.status) + ').');
+  reader = { token: j.idToken, exp: Date.now() + 50 * 60e3 };
+  return reader.token;
+}
+function val(v) {
+  if (!v) return null;
+  if ('stringValue' in v) return v.stringValue;
+  if ('integerValue' in v) return Number(v.integerValue);
+  if ('doubleValue' in v) return v.doubleValue;
+  if ('booleanValue' in v) return v.booleanValue;
+  if ('timestampValue' in v) return Date.parse(v.timestampValue);
+  return null;
+}
+async function query(collection, cut) {
+  const tok = await readerToken();
+  const r = await fetch('https://firestore.googleapis.com/v1/projects/' + PROJECT + '/databases/(default)/documents:runQuery', {
+    method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ structuredQuery: {
+      from: [{ collectionId: collection }],
+      where: { fieldFilter: { field: { fieldPath: 'day' }, op: 'GREATER_THAN_OR_EQUAL', value: { stringValue: cut } } },
+      orderBy: [{ field: { fieldPath: 'day' }, direction: 'DESCENDING' }],
+      limit: MAX_DOCS } })
+  });
+  const rows = await r.json();
+  if (!r.ok) { reader.token = null; throw new Error((rows[0] && rows[0].error && rows[0].error.message) || (rows.error && rows.error.message) || ('Firestore HTTP ' + r.status)); }
+  return rows.filter((x) => x.document).map((x) => { const o = {}; const f = x.document.fields || {}; Object.keys(f).forEach((k) => { o[k] = val(f[k]); }); return o; });
+}
+
+module.exports = async function handler(req, res) {
+  res.setHeader('Cache-Control', 'no-store');
+  if (req.method !== 'POST') return res.status(405).json({ error: 'Use POST.' });
+  const PW = process.env.ADMIN_PASSWORD;
+  if (!PW) return res.status(500).json({ error: 'ADMIN_PASSWORD is not set in Vercel.' });
+  try {
+    const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
+    const ip = ipOf(req), now = Date.now();
+    const recent = (fails.get(ip) || []).filter((t) => now - t < FAIL_WINDOW);
+    if (recent.length >= MAX_FAILS) return res.status(429).json({ error: 'Too many wrong attempts. Try again in a few minutes.' });
+
+    let token = null;
+    if (body.token && tokenOk(body.token, PW)) token = body.token;
+    else if (body.password && same(body.password, PW)) token = makeToken(PW);
+    else {
+      recent.push(now); fails.set(ip, recent);
+      await new Promise((r) => setTimeout(r, 700));
+      return res.status(401).json({ error: 'Wrong password.' });
+    }
+
+    const days = Math.max(1, Math.min(120, Number(body.days) || 30));
+    const cut = dayOf(new Date(Date.now() - days * 864e5));
+    await readerToken();   // sign in once, then run both queries
+    const [S, E] = await Promise.all([query('usage_sessions', cut), query('usage_exams', cut)]);
+    return res.status(200).json({
+      token, days,
+      sessions: S.map((v) => ({ uid: v.uid, name: v.name, email: v.email, day: v.day, hour: v.hour, views: v.views || 0, ai: v.ai || 0, device: v.device, installed: !!v.installed, start: v.start || 0, lastSeen: v.lastSeen || 0 })),
+      exams: E.map((v) => ({ subject: v.subject, pct: v.pct, day: v.day }))
+    });
+  } catch (err) {
+    return res.status(500).json({ error: 'Could not load the statistics: ' + (err.message || 'unknown error') });
+  }
+};
