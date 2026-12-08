@@ -11,3 +11,5 @@ window.ATLAS_FIREBASE = {
 /* true  = new users must click the link in a verification email before they can use the app
    false = they can use the app straight after creating the account */
 window.ATLAS_REQUIRE_VERIFIED = true;
+window.ATLAS_GOOGLE_CLIENT_ID = "2234354419462959-9vlp8f0frg339mv3d0s9rp97mqj59pk24.apps.googleusercontent.com"
+
