@@ -1,7 +1,7 @@
 /* sw.js — lean offline fallback. Nothing is pre-stored: your own files are always fetched fresh
    from the network, and a small copy is kept ONLY to open the app when there is no internet.
    VERSION is just a label shown in the footer. */
-var VERSION = '2.0.2';
+var VERSION = '3.2.0';
 var CACHE = 'academycbt-lean';
 var MAX_ENTRIES = 60, MAX_BYTES = 1500000;
 var CDN = ['cdn.jsdelivr.net', 'cdnjs.cloudflare.com', 'www.gstatic.com', 'fonts.googleapis.com', 'fonts.gstatic.com'];
