@@ -10,7 +10,7 @@
   var ls = { get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
              set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
              del: function (k) { try { localStorage.removeItem(k); } catch (e) {} } };
-  var gate, auth, signingUp = false;
+  var gate, auth, signingUp = false, bgSyncStarted = false;
   function route(user) { if (NEED_VERIFY && !user.emailVerified) show('verify'); else enter(user); }
 
   /* ---------- per-account data swap (reloads the page when the account changes) ---------- */
@@ -33,15 +33,27 @@
   }
   function enter(user) {
     var active = ls.get('atlas_active_uid');
+    ls.set('atlas_email', user.email || '');
+    ls.set('atlas_name', user.displayName || (user.email || '').split('@')[0]);
     if (active !== user.uid) {
       if (active) stash(active);            /* park the previous person's data (if someone was active) */
       restore(user.uid);                    /* bring THIS person's saved data back (after a sign-out, nobody is active) */
       ls.set('atlas_active_uid', user.uid); /* first ever login on this phone keeps the existing data */
       location.reload(); return;
     }
-    ls.set('atlas_email', user.email || '');
-    ls.set('atlas_name', user.displayName || (user.email || '').split('@')[0]);
-    if (html.classList.contains('atlas-authed')) return;
+    if (html.classList.contains('atlas-authed')) {   /* returning user was let in at once: just sync quietly in the background */
+      if (!bgSyncStarted && window.atlasSync) {
+        bgSyncStarted = true;
+        try {
+          atlasSync.start(user).then(function (changed) {
+            var inExam = window.app && app.data && app.data.mode === 'test';
+            if (changed && !inExam && !sessionStorage.getItem('atlas_sync_reload')) { sessionStorage.setItem('atlas_sync_reload', '1'); location.reload(); }
+            else sessionStorage.removeItem('atlas_sync_reload');
+          }, function () {});
+        } catch (e) {}
+      }
+      return;
+    }
     function ready() { html.classList.add('atlas-authed'); if (gate) gate.remove(); document.dispatchEvent(new Event('atlas-signed-in')); }
     var body = document.getElementById('au-body');
     if (body) body.innerHTML = '<h2>Syncing your data…</h2><p class="au-sub">Just a moment.</p>';
@@ -220,13 +232,17 @@
       return;
     }
     firebase.initializeApp(CFG); auth = firebase.auth();
-    auth.getRedirectResult().catch(function (e) { var m = document.getElementById('au-m'); if (m) say(m, err(e)); });
+    if (ls.get('atlas_active_uid') && ls.get('atlas_email')) {   /* signed in before: don't wait for Firebase to wake up */
+      html.classList.add('atlas-authed'); if (gate) { gate.remove(); gate = null; }
+      document.dispatchEvent(new Event('atlas-signed-in'));
+    }
+    auth.getRedirectResult().catch(function () { /* old unfinished redirect: ignore */ });
     var first = true;
     var body0 = document.getElementById('au-body');
     if (body0) body0.innerHTML = '<h2>One moment…</h2><p class="au-sub">Checking your sign-in.</p>';
     setTimeout(function () { if (first && !signingUp) { var b = document.getElementById('au-body'); if (b && b.querySelector('h2') && /One moment/.test(b.textContent)) show('in'); } }, 1500);
     auth.onAuthStateChanged(function (user) {
-      if (!user) { if (first) show('in'); first = false; html.classList.remove('atlas-authed'); if (!document.getElementById('atlas-auth')) build(), show('in'); return; }
+      if (!user) { first = false; html.classList.remove('atlas-authed'); if (!document.getElementById('atlas-auth')) build(); show('in'); return; }
       first = false;
       if (signingUp) return;
       route(user);
