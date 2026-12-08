@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>Private</title>
+<style>
+:root{--bg:#060912;--card:#0e1526;--rule:rgba(239,233,218,.12);--tx:#efe9da;--dim:#9aa3b8;--gold:#d9b24c}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:22px 16px 60px}h1{font:500 1.7rem Georgia,serif;margin:0}h2{font:600 .78rem system-ui;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);margin:30px 0 10px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+select,button,input{font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--rule);border-radius:10px;padding:9px 12px}button{cursor:pointer}button.gold{background:var(--gold);color:#17110a;border:0;font-weight:700}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.k{background:var(--card);border:1px solid var(--rule);border-radius:14px;padding:14px}.k b{display:block;font:500 1.9rem Georgia,serif;color:var(--gold)}.k span{color:var(--dim);font-size:.8rem}
+.card{background:var(--card);border:1px solid var(--rule);border-radius:14px;padding:14px;overflow-x:auto}
+.bars{display:flex;align-items:flex-end;gap:3px;height:140px}.bars i{flex:1;min-width:3px;background:var(--gold);border-radius:3px 3px 0 0;opacity:.85}.bars i:hover{opacity:1}
+.axis{display:flex;justify-content:space-between;color:var(--dim);font-size:.72rem;margin-top:6px}
+table{width:100%;border-collapse:collapse;font-size:.85rem}th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--rule);white-space:nowrap}th{color:var(--dim);font-weight:600}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+#gate{max-width:340px;margin:16vh auto;text-align:center}#gate input{width:100%;margin:10px 0 6px}#gate p{color:#e57d93;min-height:22px;margin:6px 0}.hide{display:none}
+</style></head><body>
+<div id="gate"><h1>Private</h1><input id="pw" type="password" placeholder="Password" autocomplete="current-password"><button class="gold" id="go" style="width:100%">Open</button><p id="msg"></p></div>
+<div class="wrap hide" id="app">
+ <div class="top"><h1>Usage</h1><div><select id="range"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option></select>
+ <button id="reload">Refresh</button> <button id="out">Lock</button></div></div>
+ <h2>Overview</h2><div class="kpis" id="kpis"></div>
+ <h2>Visits per day</h2><div class="card"><div class="bars" id="daily"></div><div class="axis" id="dailyAxis"></div></div>
+ <div class="grid2"><div><h2>Busiest hours (visits)</h2><div class="card"><div class="bars" id="hours"></div><div class="axis"><span>0h</span><span>6h</span><span>12h</span><span>18h</span><span>23h</span></div></div></div>
+ <div><h2>Devices</h2><div class="card" id="devices"></div></div></div>
+ <h2>Subjects (finished exams)</h2><div class="card"><table id="subjects"></table></div>
+ <h2>Most active people</h2><div class="card"><table id="people"></table></div>
+</div>
+<script>
+var $ = function (id) { return document.getElementById(id); };
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function pad(n) { return ('0' + n).slice(-2); }
+function dayOf(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+function bars(el, vals, labelFn) { var m = Math.max.apply(null, vals.concat([1])); el.innerHTML = vals.map(function (v, i) { return '<i style="height:' + Math.max(2, v / m * 100) + '%" title="' + esc(labelFn(i)) + ': ' + v + '"></i>'; }).join(''); }
+function ts(x) { return typeof x === 'number' ? x : (x && x.toMillis ? x.toMillis() : 0); }
+
+function render(S, E, days) {
+  var users = {}, perDay = {}, hours = Array(24).fill(0), dev = { mobile: 0, desktop: 0 }, today = dayOf(new Date()), activeToday = {}, dur = 0, durN = 0, ai = 0, installed = 0;
+  S.forEach(function (s) {
+    var u = users[s.uid] || (users[s.uid] = { name: s.name, email: s.email, n: 0, views: 0, ai: 0, last: 0 });
+    u.n++; u.views += s.views || 0; u.ai += s.ai || 0; u.last = Math.max(u.last, ts(s.lastSeen) || ts(s.start)); if (s.name) { u.name = s.name; u.email = s.email; }
+    (perDay[s.day] = perDay[s.day] || { n: 0 }).n++;
+    if (s.hour >= 0 && s.hour < 24) hours[s.hour]++; dev[s.device === 'mobile' ? 'mobile' : 'desktop']++;
+    if (s.day === today) activeToday[s.uid] = 1; ai += s.ai || 0; if (s.installed) installed++;
+    var d = ts(s.lastSeen) - ts(s.start); if (d > 0 && d < 4 * 3600e3) { dur += d; durN++; }
+  });
+  var uc = Object.keys(users).length, avgPct = E.length ? Math.round(E.reduce(function (a, e) { return a + (e.pct || 0); }, 0) / E.length) : 0;
+  var kp = [[S.length, 'Visits'], [uc, 'Different people'], [uc ? (S.length / uc).toFixed(1) : 0, 'Visits per person'], [Object.keys(activeToday).length, 'Active today'],
+    [durN ? Math.round(dur / durN / 60000) + ' min' : '–', 'Average visit'], [E.length, 'Exams finished'], [avgPct + '%', 'Average score'], [ai, 'AI grading clicks']];
+  $('kpis').innerHTML = kp.map(function (k) { return '<div class="k"><b>' + k[0] + '</b><span>' + k[1] + '</span></div>'; }).join('');
+  var labels = [], vals = []; for (var i = days - 1; i >= 0; i--) { var d = dayOf(new Date(Date.now() - i * 864e5)); labels.push(d); vals.push((perDay[d] || { n: 0 }).n); }
+  bars($('daily'), vals, function (i) { return labels[i]; }); $('dailyAxis').innerHTML = '<span>' + labels[0] + '</span><span>' + labels[labels.length - 1] + '</span>';
+  bars($('hours'), hours, function (i) { return i + ':00'; });
+  var tot = dev.mobile + dev.desktop || 1;
+  $('devices').innerHTML = '<p>Phone: <b>' + Math.round(dev.mobile / tot * 100) + '%</b> &nbsp; Computer: <b>' + Math.round(dev.desktop / tot * 100) + '%</b></p><p>Opened as an installed app: <b>' + installed + '</b> visits</p>';
+  var sub = {}; E.forEach(function (e) { var x = sub[e.subject] || (sub[e.subject] = { n: 0, p: 0 }); x.n++; x.p += e.pct || 0; });
+  $('subjects').innerHTML = '<tr><th>Subject</th><th>Exams</th><th>Avg score</th></tr>' + (Object.keys(sub).sort(function (a, b) { return sub[b].n - sub[a].n; }).map(function (k) { return '<tr><td>' + esc(k) + '</td><td>' + sub[k].n + '</td><td>' + Math.round(sub[k].p / sub[k].n) + '%</td></tr>'; }).join('') || '<tr><td colspan="3">No finished exams yet.</td></tr>');
+  var list = Object.keys(users).map(function (k) { return users[k]; }).sort(function (a, b) { return b.n - a.n; }).slice(0, 50);
+  $('people').innerHTML = '<tr><th>Name</th><th>Email</th><th>Visits</th><th>Screens</th><th>AI</th><th>Last seen</th></tr>' + (list.map(function (u) { return '<tr><td>' + esc(u.name || '–') + '</td><td>' + esc(u.email) + '</td><td>' + u.n + '</td><td>' + u.views + '</td><td>' + u.ai + '</td><td>' + (u.last ? new Date(u.last).toLocaleString() : '–') + '</td></tr>'; }).join('') || '<tr><td colspan="6">No visits recorded yet.</td></tr>');
+}
+window.__render = render;
+
+var TOKEN = null; try { TOKEN = sessionStorage.getItem('adm_tok'); } catch (e) {}
+function show(on) { $('gate').classList.toggle('hide', on); $('app').classList.toggle('hide', !on); }
+function ask(payload) {
+  payload.days = Number($('range').value);
+  return fetch('/api/admin-stats', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
+    .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw Object.assign(new Error(j.error || 'Error'), { status: r.status }); return j; }); });
+}
+function done(j) { TOKEN = j.token; try { sessionStorage.setItem('adm_tok', TOKEN); } catch (e) {} $('pw').value = ''; $('msg').textContent = ''; show(true); render(j.sessions, j.exams, j.days); }
+function failed(e) { TOKEN = null; try { sessionStorage.removeItem('adm_tok'); } catch (x) {} show(false); $('msg').textContent = e.status === 401 && !$('pw').value ? '' : e.message; $('go').disabled = false; }
+function load() { if (TOKEN) ask({ token: TOKEN }).then(done, failed); }
+$('go').onclick = function () { $('go').disabled = true; $('msg').textContent = ''; ask({ password: $('pw').value }).then(done, failed); };
+$('pw').onkeydown = function (e) { if (e.key === 'Enter') $('go').onclick(); };
+$('out').onclick = function () { TOKEN = null; try { sessionStorage.removeItem('adm_tok'); } catch (e) {} show(false); };
+$('reload').onclick = load; $('range').onchange = load;
+if (TOKEN) load();
+</script></body></html>
