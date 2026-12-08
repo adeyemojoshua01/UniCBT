@@ -3,6 +3,7 @@ window.CBT_SUBJECT_NOTES = window.CBT_SUBJECT_NOTES || {};
 window.CBT_SUBJECT_NOTES['Engineering modeling'] = window.CBT_SUBJECT_NOTES['Engineering modeling'] || {};
 window.CBT_SUBJECT_NOTES['Engineering modeling']['Auxiliary drawing'] = `------
 AUXILIARY DRAWING
+-------
 @[Auxiliary Views Problems](https://www.youtube.com/playlist?list=PLurYIdDYQfDYcxtfXvIdBVdyb3PyQdCAw)
 ujgbrQ0Ijkw | Auxillary Plan of a Hexagonal Pyramid
 WXW7UWEudl0 | Auxiliary Elevation of a Cube
