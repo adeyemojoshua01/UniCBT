@@ -8,7 +8,13 @@ AUXILIARY DRAWING
 ujgbrQ0Ijkw | Auxillary Plan of a Hexagonal Pyramid
 WXW7UWEudl0 | Auxiliary Elevation of a Cube
 rIa50m89KYY | Auxiliary Plan of a Cylinder
-VsKiBf5AEUY | Auxiliary Plan of a Con,e`;
+VsKiBf5AEUY | Auxiliary Plan of a Cone
+JhjxJcSBn3gEOc2 | Auxiliary
+
+------
+
+@[Auxiliary Views](https://www.youtube.com/playlist?list=PLtW84LT1DKef16CQsSJqkpjqBbJwz_49f)
+C2lyPZXgYdE | Auxillary Plan of a Square Prism Given Front and End Elevation`;
 
 window.CBT_SUBJECT_IMAGES = window.CBT_SUBJECT_IMAGES || {};
 window.CBT_SUBJECT_IMAGES['Engineering modeling'] = window.CBT_SUBJECT_IMAGES['Engineering modeling'] || {};
