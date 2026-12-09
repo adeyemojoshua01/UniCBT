@@ -23,4 +23,8 @@ SubTopic: Direct substitution
 Type: Theory
 Q005: \\[\\lim_{x \\to 2} \\frac{x^2 + \\sqrt{x+2}}{x^2 - 11}\\]
 Answer: 
+SubTopic: Direct substitution
+Type: Theory
+Q006: \\[\\lim_{x \\to \\frac{\\pi}{2}} \\frac{e^{\\cos x} + e^{\\sin 2x}}{e^{\\cos x} + e^{-\\sin 2x}}\\]
+Answer: 
 `);
