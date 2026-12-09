@@ -1,5 +1,5 @@
 window.CBT_SUBJECT_BANKS = window.CBT_SUBJECT_BANKS || [];
 
-window.CBT_SUBJECT_BANKS.push(`Subject: Engineering math 1
-Topic: Limit
+window.CBT_SUBJECT_BANKS.push(`Subject: New Subject
+Topic: General
 `);
