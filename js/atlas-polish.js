@@ -77,8 +77,40 @@
       wrap(n, function () { reveal(); syncDock(); setTimeout(function () { paintVersion(); if (window.atlasPaintGreeting) atlasPaintGreeting(); }, 0); });
     });
     wrap('updateHeader', syncDock);
+    watchHistory();
     wrap('renderQuestion', syncDock);
     syncDock();
+  }
+
+  /* ---------- Home "Recent Results": show 3, tuck the rest behind "Show all" ---------- */
+  var HIST_LIMIT = 3;
+  function trimHistory() {
+    document.querySelectorAll('#app-container h3').forEach(function (h) {
+      if (!/recent results/i.test(h.textContent || '')) return;
+      var card = h.parentNode;
+      if (!card || card.getAttribute('data-atlas-trim')) return;
+      var rows = Array.prototype.filter.call(card.children, function (c) { return c !== h && c.tagName === 'DIV'; });
+      if (rows.length <= HIST_LIMIT) return;
+      card.setAttribute('data-atlas-trim', '1');
+      var wrap = document.createElement('div');
+      wrap.className = 'atlas-hist';
+      card.appendChild(wrap);
+      rows.forEach(function (r, i) { if (i >= HIST_LIMIT) r.classList.add('atlas-hist-extra'); wrap.appendChild(r); });
+      var btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'atlas-hist-btn';
+      var more = 'Show all ' + rows.length + ' results';
+      btn.textContent = more;
+      btn.onclick = function () { var open = wrap.classList.toggle('open'); btn.textContent = open ? 'Show less' : more; };
+      card.appendChild(btn);
+    });
+  }
+  function watchHistory() {
+    var c = document.getElementById('app-container');
+    if (!c || c.getAttribute('data-atlas-watch')) return;
+    c.setAttribute('data-atlas-watch', '1');
+    var t;
+    new MutationObserver(function () { clearTimeout(t); t = setTimeout(trimHistory, 60); }).observe(c, { childList: true });
+    trimHistory();
   }
 
   function start() {
@@ -121,6 +153,7 @@
   }
 
   /* ---------- installable app / offline / update bar ---------- */
+  /* (showUpdateBar is defined just below) */
   function showUpdateBar(worker) {
     if (document.getElementById('atlas-update')) return;
     var bar = document.createElement('div');
@@ -131,12 +164,13 @@
     btns[1].onclick = function () { bar.remove(); };
     document.body.appendChild(bar);
   }
-  
-  /* ---------- AUTO update detection ----------
+  /* ---------- AUTO update detection (no version number to change) ----------
      Fingerprints your site files each time the app is opened. If any file changes
-     while someone is using the app, the "new version ready" bar appears by itself. */
+     while someone is using the app, the "new version ready" bar appears by itself.
+     Add or remove file paths below to match your site (data / question-bank files too). */
   var WATCH = ['index.html', 'css/style.css', 'css/theme-aurora.css', 'css/study-features.css', 'css/theme-atlas.css',
-    'js/app-core.js', 'js/app-exam.js', 'js/app-ai.js', 'js/app-results.js', 'js/explanation-viewer.js', 'js/navigation.js', 'js/init.js', 'js/atlas-polish.js'];
+    'js/image-viewer.js', 'js/app-core.js', 'js/app-exam.js', 'js/app-ai.js', 'js/app-results.js', 'js/explanation-viewer.js', 'js/navigation.js',
+    'js/verse-popup.js', 'js/math-formatter.js', 'js/init.js', 'js/atlas-polish.js', 'js/video-single.js', 'js/auth.js', 'js/sync.js', 'js/firebase-config.js'];
   var loadedFp = null, lastCheck = 0;
   function hash(str) { var h = 5381; for (var i = 0; i < str.length; i++) { h = ((h << 5) + h + str.charCodeAt(i)) | 0; } return (h >>> 0).toString(36); }
   function fingerprint() {
