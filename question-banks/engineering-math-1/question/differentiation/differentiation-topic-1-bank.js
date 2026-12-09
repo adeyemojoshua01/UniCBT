@@ -10,7 +10,7 @@ Answer:
 Explanation: The Ai should reply by breaking down the solution of the question 
 SubTopic: Direct substitution
 Type: Theory
-Q002: \\(\\text{Differentiate } sec^{2}x \\)
+Q002: \\[\\lim_{x \\to 3} \\frac{3 - x}{6}\\]
 Answer: 
 SubTopic: Direct substitution
 Type: Theory
