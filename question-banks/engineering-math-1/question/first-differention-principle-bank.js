@@ -1,16 +1,11 @@
 window.CBT_SUBJECT_BANKS = window.CBT_SUBJECT_BANKS || [];
 
 window.CBT_SUBJECT_BANKS.push(`Subject: Engineering math 1
-Topic: General
 Topic: First principle method
 SubTopic: First principle
-Type: MCQ
+Type: Theory
 Q001: Using first principle method, solve    \\(x^{2} + 3x +2 \\) with  respect to   \\(x \\)
-Option: A: \\(2x^{2} +3x +2 \\)
-Option: B: \\(3x + 2\\)
-Option: C: \\(2x + 3 \\)
-Option: D: \\(2x + 2 \\)
-Answer: C
+Answer: 
 Explanation: \\(lim_{ \\Delta x
 \\rightarrow 0}  \\frac{f(x+ \\Delta x) - f(x)}{ \\Delta x} \\)
 
