@@ -1,11 +1,6 @@
 window.CBT_SUBJECT_BANKS = window.CBT_SUBJECT_BANKS || [];
 
-window.CBT_SUBJECT_BANKS.push(`Subject: New Subject
-Topic: General
-`);
-
 window.CBT_SUBJECT_BANKS.push(`Subject: Engineering math 1
-Topic: General
 Topic: Differentiation note
 SubTopic: Direct substitution
 Type: Theory
