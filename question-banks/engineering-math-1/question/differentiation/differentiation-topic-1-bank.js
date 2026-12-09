@@ -13,7 +13,6 @@ Q002: \\[\\lim_{x \\to 3} \\frac{3 - x}{6}\\]
 Answer: 
 SubTopic: Direct substitution
 Type: Theory
-Q003: \\(\\frac{d^{2}y}{dx^2}\\text{ }\\)Parametric differentiation
-\\[x=cot\\theta, \\text{ } y=sin^{2}\\theta\\]
+Q003: \\[\\lim_{x \\to 2} \\frac{e^{2-x} - 1}{2}\\]
 Answer: 
 `);
