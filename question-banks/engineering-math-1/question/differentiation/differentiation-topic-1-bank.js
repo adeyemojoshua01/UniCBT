@@ -15,4 +15,12 @@ SubTopic: Direct substitution
 Type: Theory
 Q003: \\[\\lim_{x \\to 2} \\frac{e^{2-x} - 1}{2}\\]
 Answer: 
+SubTopic: Direct substitution
+Type: Theory
+Q004: \\[\\lim_{x \\to 1} \\frac{x + 1}{\\sqrt{x^2 + 3x - 2}}\\]
+Answer: 
+SubTopic: Direct substitution
+Type: Theory
+Q005: \\[\\lim_{x \\to 2} \\frac{x^2 + \\sqrt{x+2}}{x^2 - 11}\\]
+Answer: 
 `);
