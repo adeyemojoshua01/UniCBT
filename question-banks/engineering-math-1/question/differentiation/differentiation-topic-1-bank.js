@@ -17,7 +17,6 @@ Answer:
 SubTopic: General rule
 Type: Theory
 Q003: \\(\\frac{d^{2}y}{dx^2}\\text{ }\\)Parametric differentiation
-
 \\[x=cot\\theta, \\text{ } y=sin^{2}\\theta\\]
 Answer: 
 `);
