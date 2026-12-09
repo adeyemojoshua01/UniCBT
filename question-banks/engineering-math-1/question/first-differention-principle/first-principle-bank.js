@@ -1,7 +1,6 @@
 window.CBT_SUBJECT_BANKS = window.CBT_SUBJECT_BANKS || [];
 
 window.CBT_SUBJECT_BANKS.push(`Subject: Engineering math 1
-Topic: General
 Topic: First principle method
 SubTopic: First principle method
 Type: MCQ
