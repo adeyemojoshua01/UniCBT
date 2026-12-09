@@ -376,3 +376,55 @@ html:not(.atlas-authed) body > *:not(#atlas-auth):not(script):not(link):not(styl
 .atlas-hist-btn:hover { border-color: var(--gold-dim); background: rgba(217, 178, 76, .06); }
 
 #atlas-auth .au-gsi { display: flex; justify-content: center; min-height: 44px; }
+
+#atlas-auth .au-hint { margin: 0 0 14px; font-size: .78rem; line-height: 1.5; color: var(--vellum-lo); }
+
+
+/* =========================================================================
+   COMPACT HOME ON PHONES
+   Everything on the Home / subject / hub screens is scaled down for small screens.
+   To make it bigger or smaller overall, change the html font-size below (15px = about 6% smaller than normal).
+   ========================================================================= */
+@media (max-width: 767.98px) {
+  html { font-size: 15px; }
+
+  /* hero */
+  #app-container > section:first-child { margin-bottom: 24px !important; }
+  #app-container > section:first-child > .relative { padding-bottom: 20px !important; }
+  #app-container > section:first-child h2 { font-size: 1.75rem; line-height: 1.05; letter-spacing: -.025em; }
+  #app-container > section:first-child p { font-size: .9rem; line-height: 1.55; }
+  #app-container > section:first-child .rounded-3xl { width: 46px !important; height: 46px !important; font-size: 1.15rem !important; }
+  #app-container > section:first-child .rounded-full { margin-bottom: 16px !important; font-size: .72rem; }
+  .atlas-hello { font-size: .85rem; margin-bottom: 10px; }
+
+  /* ledger strip */
+  #app-container > section:first-child .grid { margin-top: 22px !important; }
+  #app-container > section:first-child .grid > div { flex-basis: 40%; padding: 4px 0 4px 14px !important; }
+  #app-container > section:first-child .grid > div > div:first-child { font-size: 1.65rem; }
+  #app-container > section:first-child .grid > div > div:last-child { font-size: .72rem; margin-top: 4px; }
+
+  /* the big entries (Candidate / Notes Library) */
+  #app-container > section.grid > div > button { padding: 16px 2px !important; }
+  #app-container > section.grid > div > button:hover { padding-left: 10px !important; }
+  #app-container > section.grid > div > button h3 { font-size: 1.15rem; }
+  #app-container > section.grid > div > button p { font-size: .84rem; line-height: 1.45; }
+  #app-container > section.grid > div > button .rounded-2xl { width: 42px !important; height: 42px !important; font-size: 1rem !important; }
+  #app-container > section.grid > div > button span.rounded-lg { font-size: .68rem; padding: 3px 9px !important; }
+
+  /* recent results card */
+  .atlas-hist-btn { padding: 8px; font-size: .8rem; }
+
+  /* subject list and hub */
+  .dash-header, .hub-header { padding-bottom: 16px !important; }
+  .dash-header h2, .hub-header h2 { font-size: 1.55rem !important; }
+  .subject-card { padding: 14px 4px 14px 18px !important; }
+  .subject-card:hover { padding-left: 24px !important; }
+  .subject-card h3 { font-size: 1.1rem; }
+  .accordion-header { padding: 14px 2px !important; }
+  .hub-topic-card { padding: 12px 2px 12px 12px !important; }
+  .hub-topic-card h4 { font-size: .95rem !important; }
+
+  /* exam question card */
+  #app-container [class*="_72px"] p.text-base { font-size: 1.05rem; }
+  #app-container [class*="_72px"] > div:first-child > div > div:first-child > div:first-child > div:first-child > span:first-child > span { font-size: 1.6rem; }
+}
