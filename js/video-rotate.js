@@ -10,10 +10,15 @@
     var st = document.createElement('style'); st.id = 'cbt-rot-css';
     st.textContent =
       '.vid-rot{display:inline-flex;align-items:center;gap:6px;margin-top:8px;padding:6px 12px;border-radius:8px;border:1px solid rgba(127,127,127,.35);background:rgba(127,127,127,.12);color:inherit;font:inherit;font-size:.82em;cursor:pointer}' +
-      '.cbt-pseudo-fs{position:fixed!important;top:0!important;left:0!important;width:100vh!important;width:100dvh!important;height:100vw!important;height:100dvw!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;border-radius:0!important;background:#000!important;z-index:2147483000!important;transform-origin:top left;transform:translateX(100vw) translateX(100dvw) rotate(90deg)}' +
+      '.cbt-pseudo-fs{position:fixed!important;top:0!important;left:0!important;width:100vh!important;width:100dvh!important;height:100vw!important;height:100dvw!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;border-radius:0!important;background:#000!important;z-index:2147483000!important;transform-origin:top left;transform:translateX(100vw) rotate(90deg)}' +
       '.cbt-pseudo-fs.cbt-land{width:100vw!important;width:100dvw!important;height:100vh!important;height:100dvh!important;transform:none}' +
       '.cbt-pseudo-fs>iframe,.cbt-pseudo-fs>video{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;object-fit:contain}' +
       'video.cbt-pseudo-fs{object-fit:contain}' +
+      /* real full screen: the 16:9 box is sized from its WIDTH, which is taller than a landscape phone screen, so the bottom bar was cut off. Fill the screen instead. */
+      '.video-embed div:fullscreen{width:100vw!important;height:100vh!important;height:100dvh!important;padding:0!important;margin:0!important;border-radius:0!important;background:#000!important}' +
+      '.video-embed div:-webkit-full-screen{width:100vw!important;height:100vh!important;padding:0!important;margin:0!important;border-radius:0!important;background:#000!important}' +
+      '.video-embed div:fullscreen>iframe,.video-embed div:-webkit-full-screen>iframe{position:absolute!important;inset:0!important;width:100%!important;height:100%!important}' +
+      '.video-embed video:fullscreen{width:100vw!important;height:100vh!important;height:100dvh!important;object-fit:contain;background:#000}' +
       '.cbt-rot-close{position:fixed;top:max(12px,env(safe-area-inset-top));right:12px;z-index:2147483001;width:42px;height:42px;border-radius:50%;border:0;background:rgba(0,0,0,.7);color:#fff;font-size:20px;line-height:1;cursor:pointer;box-shadow:0 0 0 1px rgba(255,255,255,.35)}';
     (document.head || document.documentElement).appendChild(st);
   }
