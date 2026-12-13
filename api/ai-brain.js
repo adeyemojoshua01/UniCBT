@@ -1,4 +1,5 @@
 // POST /api/ai-brain  — AI proxy with Streaming
+const stats = require('./_stats');   // records usage per provider for the dashboard
 const GROQ_BASE = 'https://api.groq.com/openai/v1';
 const MAX_IMAGES = 3;
 const MAX_TEXT = 8000;
@@ -136,7 +137,8 @@ module.exports = async function handler(req, res) {
 
           if (!completionRes.ok) {
             clearTimeout(timer);
-            throw new Error(`Failed (HTTP ${completionRes.status})`);
+            await stats.bump(p.name, completionRes.status === 429 ? 'rate_limited' : 'errors', { model: candidates[i], headers: completionRes.headers, status: completionRes.status, isImage });
+            const er = new Error(`Failed (HTTP ${completionRes.status})`); er.tracked = true; throw er;
           }
 
           res.setHeader('Content-Type', 'text/plain; charset=utf-8');
@@ -185,12 +187,14 @@ module.exports = async function handler(req, res) {
             if (stopped) { try { await reader.cancel(); } catch (e) { /* ignore */ } break; }
           }
           
+          await stats.bump(p.name, 'ok', { model: candidates[i], headers: completionRes.headers, isImage });   // before the reply ends
           res.end();
           clearTimeout(timer);
           streamSuccess = true;
           return;
         } catch (e) {
           lastError = e.message || lastError;
+          if (!e.tracked && !res.headersSent) await stats.bump(p.name, 'errors', { model: candidates[i], message: e.message, isImage });
         }
       }
     }
