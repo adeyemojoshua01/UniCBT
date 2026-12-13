@@ -25,6 +25,10 @@ table{width:100%;border-collapse:collapse;font-size:.85rem}th,td{text-align:left
  <h2>Visits per day</h2><div class="card"><div class="bars" id="daily"></div><div class="axis" id="dailyAxis"></div></div>
  <div class="grid2"><div><h2>Busiest hours (visits)</h2><div class="card"><div class="bars" id="hours"></div><div class="axis"><span>0h</span><span>6h</span><span>12h</span><span>18h</span><span>23h</span></div></div></div>
  <div><h2>Devices</h2><div class="card" id="devices"></div></div></div>
+ <h2>AI quota <span style="text-transform:none;letter-spacing:0;font-weight:400">(days are in UTC)</span></h2>
+ <div class="card"><div id="aiAlert"></div><table id="aiTable"></table>
+ <div class="axis" style="margin-top:12px"><span>AI requests per day, all providers</span></div><div class="bars" id="aiDaily" style="height:90px"></div>
+ <p style="color:var(--dim);font-size:.75rem;margin:10px 0 0">"Limit hits" = times a provider answered "too many requests". "Left" is what the provider reports (Groq does; others may show –). Set your own daily limits in DAILY_LIMITS at the top of this page.</p></div>
  <h2>Subjects (finished exams)</h2><div class="card"><table id="subjects"></table></div>
  <h2>Most active people</h2><div class="card"><table id="people"></table></div>
  <h2>Recent visits — exact times <span id="vcount" style="text-transform:none;letter-spacing:0;font-weight:400"></span></h2>
@@ -33,6 +37,7 @@ table{width:100%;border-collapse:collapse;font-size:.85rem}th,td{text-align:left
  <h2>Recent exams finished</h2><div class="card"><table id="examlist"></table></div>
 </div>
 <script>
+var DAILY_LIMITS = { groq: 1000, gemini: 0, cloudflare: 0, openrouter: 0 };   /* requests per day you are allowed; 0 = unknown. Edit to match your plans. */
 var $ = function (id) { return document.getElementById(id); };
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 function pad(n) { return ('0' + n).slice(-2); }
@@ -80,8 +85,28 @@ function renderExams() {
   var list = (window.__E || []).slice().sort(function (a, b) { return ts(b.ts) - ts(a.ts); }).slice(0, 50);
   $('examlist').innerHTML = '<tr><th>When</th><th>Person</th><th>Subject</th><th>Score</th></tr>' + (list.map(function (e) { return '<tr><td>' + (e.ts ? fmt(ts(e.ts)) : esc(e.day)) + '</td><td>' + esc(names[e.uid] || '–') + '</td><td>' + esc(e.subject) + '</td><td>' + Math.round(e.pct || 0) + '%</td></tr>'; }).join('') || '<tr><td colspan="4">No finished exams yet.</td></tr>');
 }
+function renderAI() {
+  var rows = window.__AI || [], today = new Date().toISOString().slice(0, 10), wk = new Date(Date.now() - 6 * 864e5).toISOString().slice(0, 10), P = {};
+  rows.forEach(function (r) { var p = P[r.provider] || (P[r.provider] = { t: { ok: 0, lim: 0, err: 0 }, w: 0, last: null }); if (r.day === today) { p.t.ok += r.ok || 0; p.t.lim += r.rate_limited || 0; p.t.err += r.errors || 0; p.last = r; } if (r.day >= wk) p.w += r.ok || 0; if (!p.any || r.day > p.any.day) p.any = r; });
+  var names = Object.keys(P).sort(), alerts = [];
+  function chip(c, t) { return '<b style="color:' + c + '">● ' + t + '</b>'; }
+  $('aiTable').innerHTML = '<tr><th>Provider</th><th>Used today</th><th>Limit hits</th><th>Errors</th><th>Left (reported)</th><th>7 days</th><th>Last limit hit</th><th>Status</th></tr>' + (names.map(function (n) {
+    var p = P[n], r = p.last || {}, lim = DAILY_LIMITS[n] || 0, used = p.t.ok + p.t.lim + p.t.err, ts0 = ts(p.any && p.any.lastLimitAt), recent = ts0 && Date.now() - ts0 < 3600e3;
+    var left = r.remReq != null ? r.remReq + (r.limReq ? ' / ' + r.limReq : '') + ' requests' : (lim ? Math.max(0, lim - p.t.ok) + ' of ' + lim + ' (estimate)' : '–');
+    var pct = r.remReq != null && r.limReq ? 1 - r.remReq / r.limReq : (lim ? p.t.ok / lim : 0), st;
+    if (p.t.lim > 0 && recent) { st = chip('#e57d93', 'LIMIT REACHED'); alerts.push(n + ' hit its limit ' + Math.max(1, Math.round((Date.now() - ts0) / 60000)) + ' min ago'); }
+    else if (pct >= 1) { st = chip('#e57d93', 'USED UP'); alerts.push(n + ' looks used up for today'); }
+    else if (p.t.lim > 0 || pct >= 0.8) { st = chip('#d9b24c', 'NEARLY FULL'); alerts.push(n + ' is nearly full (' + Math.round(pct * 100) + '%)'); }
+    else st = chip('#4cc9a0', used ? 'OK' : 'idle');
+    return '<tr><td><b>' + esc(n) + '</b></td><td>' + used + (lim ? ' / ' + lim : '') + '</td><td>' + p.t.lim + '</td><td>' + p.t.err + '</td><td>' + left + '</td><td>' + p.w + '</td><td>' + (ts0 ? new Date(ts0).toLocaleString() : '–') + '</td><td>' + st + '</td></tr>';
+  }).join('') || '<tr><td colspan="8">No AI grading recorded yet. Grade one theory answer in the app, then refresh.</td></tr>');
+  $('aiAlert').innerHTML = alerts.length ? '<p style="color:#e57d93;margin:0 0 10px"><b>Attention:</b> ' + esc(alerts.join(' · ')) + '</p>' : '';
+  var dayTot = {}; rows.forEach(function (r) { dayTot[r.day] = (dayTot[r.day] || 0) + (r.ok || 0); });
+  var labs = [], vals = []; for (var i = 13; i >= 0; i--) { var dd = new Date(Date.now() - i * 864e5).toISOString().slice(0, 10); labs.push(dd); vals.push(dayTot[dd] || 0); }
+  bars($('aiDaily'), vals, function (i) { return labs[i]; });
+}
 var __r0 = render;
-render = function (S, E, d) { __r0(S, E, d); window.__S = S; window.__E = E; vLimit = 100; renderVisits(); renderExams(); };
+render = function (S, E, d) { __r0(S, E, d); window.__S = S; window.__E = E; vLimit = 100; renderVisits(); renderExams(); renderAI(); };
 $('vq').oninput = function () { vLimit = 100; renderVisits(); };
 $('more').onclick = function () { vLimit += 100; renderVisits(); };
 $('people').onclick = function (e) { var tr = e.target.closest && e.target.closest('tr'); if (tr && tr.getAttribute('data-q') != null) { $('vq').value = tr.getAttribute('data-q'); vLimit = 100; renderVisits(); $('visits').scrollIntoView({ behavior: 'smooth' }); } };
@@ -106,7 +131,7 @@ function diag() {
     $('diag').innerHTML = '<b style="color:#e57d93">The dashboard cannot reach its data service.</b><br><span style="color:var(--dim)">' + esc(/Unexpected token|JSON/.test(e.message) ? 'The address /api/admin-stats returned a web page instead of data (not found). Make sure admin-stats.js is inside the "api" folder at the top of your project, then redeploy.' : e.message) + '</span>';
   });
 }
-function done(j) { TOKEN = j.token || null; try { if (TOKEN) sessionStorage.setItem('adm_tok', TOKEN); } catch (e) {} $('out').style.display = TOKEN ? '' : 'none'; $('pw').value = ''; $('msg').textContent = ''; show(true); render(j.sessions, j.exams, j.days); if (!j.sessions.length) diag(); else $('diag').classList.add('hide'); }
+function done(j) { TOKEN = j.token || null; try { if (TOKEN) sessionStorage.setItem('adm_tok', TOKEN); } catch (e) {} $('out').style.display = TOKEN ? '' : 'none'; $('pw').value = ''; $('msg').textContent = ''; window.__AI = j.ai || []; show(true); render(j.sessions, j.exams, j.days); if (!j.sessions.length) diag(); else $('diag').classList.add('hide'); }
 function failed(e) { if (e.status !== 401) { show(true); diag(); return; } TOKEN = null; try { sessionStorage.removeItem('adm_tok'); } catch (x) {} show(false); $('msg').textContent = e.status === 401 && !$('pw').value ? '' : e.message; $('go').disabled = false; }
 function load() { ask(TOKEN ? { token: TOKEN } : {}).then(done, failed); }
 $('go').onclick = function () { $('go').disabled = true; $('msg').textContent = ''; ask({ password: $('pw').value }).then(done, failed); };
