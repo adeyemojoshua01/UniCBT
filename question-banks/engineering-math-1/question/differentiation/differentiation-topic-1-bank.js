@@ -1,7 +1,7 @@
 window.CBT_SUBJECT_BANKS = window.CBT_SUBJECT_BANKS || [];
 
 window.CBT_SUBJECT_BANKS.push(`Subject: Engineering math 1
-Topic: Differentiation note
+Topic: Limits
 SubTopic: Direct substitution
 Type: Theory
 Q001: \\[\\lim_{x \\to 2} \\frac{x^3 - 6x + 2}{x^2 + x + 9}
