@@ -22,32 +22,4 @@ SubTopic: Rationalization / Square Roots
 Type: Theory
 Q005: \\[\\lim_{x \\to 25} \\frac{5 - \\sqrt{x}}{x - 25}\\]
 Answer: 
-SubTopic: General
-Type: Theory
-Q006: \\[\\lim_{x \\to 0} \\frac{(x-2)^3 + 8}{x}\\]
-Answer: 
-SubTopic: General
-Type: Theory
-Q007: \\[\\lim_{x \\to 2} \\frac{(x-2)(x^2+3x-2)}{x^2-4}\\]
-Answer: 
-SubTopic: General
-Type: Theory
-Q008: \\[\\lim_{x \\to 3} \\left( \\frac{x}{x+3} + \\frac{x-3}{x^2-9} \\right)\\]
-Answer: 
-SubTopic: General
-Type: Theory
-Q009: \\[\\lim_{x \\to y} \\frac{x^n - y^n}{x - y}\\]
-Answer: 
-SubTopic: General
-Type: MCQ
-Q010: \\[\\lim_{x \\to -1} \\frac{(x+3)(2x-1)}{x^2+x-2}\\]
-Answer: A
-SubTopic: General
-Type: Theory
-Q011: \\[\\lim_{x \\to 0} \\left( \\frac{1}{x} - \\frac{1}{\\sin x} \\right)\\]
-Answer: 
-SubTopic: General
-Type: Theory
-Q012: \\[\\lim_{x \\to 2} \\left( \\frac{4}{x^2 - 4} - \\frac{1}{x - 2} \\right)\\]
-Answer: 
 `);
