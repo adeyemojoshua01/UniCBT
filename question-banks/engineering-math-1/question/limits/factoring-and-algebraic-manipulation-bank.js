@@ -22,4 +22,12 @@ SubTopic: Factoring & Algebraic Manipulation
 Type: MCQ
 Q005: \\[\\lim_{x \\to -1} \\frac{(x+3)(2x-1)}{x^2+x-2}\\]
 Answer: A
+SubTopic: Factoring & Algebraic Manipulation
+Type: Theory
+Q006: \\[\\lim_{x \\to 0} \\left( \\frac{1}{x} - \\frac{1}{\\sin x} \\right)\\]
+Answer: 
+SubTopic: Factoring & Algebraic Manipulation
+Type: Theory
+Q007: \\[\\lim_{x \\to 2} \\left( \\frac{4}{x^2 - 4} - \\frac{1}{x - 2} \\right)\\]
+Answer: 
 `);
