@@ -98,9 +98,9 @@ module.exports = async function handler(req, res) {
     const cut = dayOf(new Date(Date.now() - days * 864e5));
     const shown = (e) => (OPEN && process.env.OPEN_SHOW_EMAILS !== 'true') ? mask(e) : e;   // open mode hides emails unless you allow them
     await readerToken();   // sign in once, then run both queries
-    const [S, E] = await Promise.all([query('usage_sessions', cut), query('usage_exams', cut)]);
+    const [S, E, A] = await Promise.all([query('usage_sessions', cut), query('usage_exams', cut), query('ai_daily', cut).catch(() => [])]);
     return res.status(200).json({
-      token, days,
+      token, days, ai: A,
       sessions: S.map((v) => ({ uid: v.uid, name: v.name, email: shown(v.email), day: v.day, hour: v.hour, views: v.views || 0, ai: v.ai || 0, device: v.device, installed: !!v.installed, start: v.start || 0, lastSeen: v.lastSeen || 0 })),
       exams: E.map((v) => ({ uid: v.uid, subject: v.subject, pct: v.pct, day: v.day, ts: v.ts || 0 }))
     });
