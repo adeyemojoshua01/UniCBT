@@ -31,6 +31,11 @@ table{width:100%;border-collapse:collapse;font-size:.85rem}th,td{text-align:left
  <p style="color:var(--dim);font-size:.75rem;margin:10px 0 0">"Limit hits" = times a provider answered "too many requests". "Left" is what the provider reports (Groq does; others may show –). Set your own daily limits in DAILY_LIMITS at the top of this page.</p></div>
  <h2>Subjects (finished exams)</h2><div class="card"><table id="subjects"></table></div>
  <h2>Most active people</h2><div class="card"><table id="people"></table></div>
+ <h2>All accounts — from the first to the newest <span id="ucount" style="text-transform:none;letter-spacing:0;font-weight:400"></span></h2>
+ <div class="card"><div id="usum" style="margin-bottom:10px;color:var(--dim)"></div>
+ <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"><input id="uq" placeholder="Filter by name or email…" style="flex:1;min-width:160px"><select id="uf"><option value="all">Everyone</option><option value="none">No visits in this date range</option><option value="used">Visited in this date range</option></select><button id="usort">Oldest first</button></div>
+ <table id="accounts"></table><button id="umore" style="margin-top:10px;display:none">Show more</button>
+ <p style="color:var(--dim);font-size:.75rem;margin:10px 0 0">Everyone who has signed in since the account list was switched on. People who signed in earlier appear once they sign in again, or once they have a visit in the date range above. "Visits" counts only the selected date range.</p></div>
  <h2>Recent visits — exact times <span id="vcount" style="text-transform:none;letter-spacing:0;font-weight:400"></span></h2>
  <div class="card"><input id="vq" placeholder="Filter by name or email (or tap a person above)…" style="width:100%;margin-bottom:10px"><table id="visits"></table><button id="more" style="margin-top:10px;display:none">Show more</button>
  <p style="color:var(--dim);font-size:.75rem;margin:10px 0 0">Times are shown in this device's time zone. A visit starts when the app is opened; "Time on site" is about how long it stayed open.</p></div>
@@ -105,8 +110,30 @@ function renderAI() {
   var labs = [], vals = []; for (var i = 13; i >= 0; i--) { var dd = new Date(Date.now() - i * 864e5).toISOString().slice(0, 10); labs.push(dd); vals.push(dayTot[dd] || 0); }
   bars($('aiDaily'), vals, function (i) { return labs[i]; });
 }
+var uSort = 'asc', uLimit = 100;
+function renderAccounts() {
+  var S = window.__S || [], visits = {}, map = {};
+  S.forEach(function (s) { visits[s.uid] = (visits[s.uid] || 0) + 1; });
+  (window.__U || []).forEach(function (u) { map[u.uid] = u; });
+  S.forEach(function (s) { if (s.uid && !map[s.uid]) map[s.uid] = { uid: s.uid, name: s.name, email: s.email, fromVisits: true }; });
+  var all = Object.keys(map).map(function (k) { return map[k]; }), days = Number($('range').value), cut = Date.now() - days * 864e5;
+  var fresh = all.filter(function (u) { return ts(u.createdAt) >= cut; }).length, never = all.filter(function (u) { return !visits[u.uid]; }).length;
+  $('usum').innerHTML = '<b style="color:var(--tx)">' + all.length + '</b> accounts · <b style="color:var(--tx)">' + fresh + '</b> new in this range · <b style="color:var(--tx)">' + never + '</b> with no visits in this range';
+  var q = ($('uq').value || '').toLowerCase(), f = $('uf').value;
+  var list = all.filter(function (u) { return (!q || ((u.name || '') + ' ' + (u.email || '')).toLowerCase().indexOf(q) > -1) && (f === 'all' || (f === 'none' ? !visits[u.uid] : !!visits[u.uid])); });
+  list.sort(function (a, b) { var x = ts(a.createdAt) || ts(a.lastSignIn) || ts(a.lastSeen) || 9e15, y = ts(b.createdAt) || ts(b.lastSignIn) || ts(b.lastSeen) || 9e15; return uSort === 'asc' ? x - y : y - x; });
+  $('ucount').textContent = '(' + list.length + ')';
+  var ok = '<span style="color:#4cc9a0">✓</span>', no = '<span style="color:#e57d93">✗</span>';
+  $('accounts').innerHTML = '<tr><th>#</th><th>Name</th><th>Email</th><th>Joined</th><th>Last sign-in</th><th>Last seen</th><th>Method</th><th>Verified</th><th>Visits</th></tr>' +
+    (list.slice(0, uLimit).map(function (u, i) { return '<tr><td>' + (i + 1) + '</td><td>' + esc(u.name || '–') + '</td><td>' + esc(u.email) + '</td><td>' + (ts(u.createdAt) ? fmt(ts(u.createdAt)) : '–') + '</td><td>' + (ts(u.lastSignIn) ? fmt(ts(u.lastSignIn)) : '–') + '</td><td>' + (ts(u.lastSeen) ? fmt(ts(u.lastSeen)) : '–') + '</td><td>' + (u.fromVisits ? '–' : (/google/i.test(u.provider) ? 'Google' : 'Email')) + '</td><td>' + (u.fromVisits ? '–' : (u.verified ? ok : no)) + '</td><td>' + (visits[u.uid] || 0) + '</td></tr>'; }).join('') || '<tr><td colspan="9">No accounts match.</td></tr>');
+  $('umore').style.display = list.length > uLimit ? '' : 'none';
+}
+$('uq').oninput = function () { uLimit = 100; renderAccounts(); };
+$('uf').onchange = function () { uLimit = 100; renderAccounts(); };
+$('usort').onclick = function () { uSort = uSort === 'asc' ? 'desc' : 'asc'; this.textContent = uSort === 'asc' ? 'Oldest first' : 'Newest first'; renderAccounts(); };
+$('umore').onclick = function () { uLimit += 100; renderAccounts(); };
 var __r0 = render;
-render = function (S, E, d) { __r0(S, E, d); window.__S = S; window.__E = E; vLimit = 100; renderVisits(); renderExams(); renderAI(); };
+render = function (S, E, d) { __r0(S, E, d); window.__S = S; window.__E = E; vLimit = 100; renderVisits(); renderExams(); renderAI(); uLimit = 100; renderAccounts(); };
 $('vq').oninput = function () { vLimit = 100; renderVisits(); };
 $('more').onclick = function () { vLimit += 100; renderVisits(); };
 $('people').onclick = function (e) { var tr = e.target.closest && e.target.closest('tr'); if (tr && tr.getAttribute('data-q') != null) { $('vq').value = tr.getAttribute('data-q'); vLimit = 100; renderVisits(); $('visits').scrollIntoView({ behavior: 'smooth' }); } };
@@ -131,7 +158,7 @@ function diag() {
     $('diag').innerHTML = '<b style="color:#e57d93">The dashboard cannot reach its data service.</b><br><span style="color:var(--dim)">' + esc(/Unexpected token|JSON/.test(e.message) ? 'The address /api/admin-stats returned a web page instead of data (not found). Make sure admin-stats.js is inside the "api" folder at the top of your project, then redeploy.' : e.message) + '</span>';
   });
 }
-function done(j) { TOKEN = j.token || null; try { if (TOKEN) sessionStorage.setItem('adm_tok', TOKEN); } catch (e) {} $('out').style.display = TOKEN ? '' : 'none'; $('pw').value = ''; $('msg').textContent = ''; window.__AI = j.ai || []; show(true); render(j.sessions, j.exams, j.days); if (!j.sessions.length) diag(); else $('diag').classList.add('hide'); }
+function done(j) { TOKEN = j.token || null; try { if (TOKEN) sessionStorage.setItem('adm_tok', TOKEN); } catch (e) {} $('out').style.display = TOKEN ? '' : 'none'; $('pw').value = ''; $('msg').textContent = ''; window.__AI = j.ai || []; window.__U = j.users || []; show(true); render(j.sessions, j.exams, j.days); if (!j.sessions.length) diag(); else $('diag').classList.add('hide'); }
 function failed(e) { if (e.status !== 401) { show(true); diag(); return; } TOKEN = null; try { sessionStorage.removeItem('adm_tok'); } catch (x) {} show(false); $('msg').textContent = e.status === 401 && !$('pw').value ? '' : e.message; $('go').disabled = false; }
 function load() { ask(TOKEN ? { token: TOKEN } : {}).then(done, failed); }
 $('go').onclick = function () { $('go').disabled = true; $('msg').textContent = ''; ask({ password: $('pw').value }).then(done, failed); };
