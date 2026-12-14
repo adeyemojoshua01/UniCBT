@@ -29,5 +29,11 @@ service cloud.firestore {
     match /ai_daily/{id} {
       allow read, write: if isStatsReader();
     }
+
+    // 4) One record per account (written by the person at sign-in, read only by your private server login)
+    match /app_users/{uid} {
+      allow create, update: if request.auth != null && request.auth.uid == uid && request.resource.data.uid == uid;
+      allow read: if isStatsReader();
+    }
   }
 }
