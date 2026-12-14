@@ -41,9 +41,9 @@ function val(v) {
   if ('timestampValue' in v) return Date.parse(v.timestampValue);
   return null;
 }
-async function query(collection, cut, limit) {
+async function query(collection, cut, limit, orderField) {
   const tok = await readerToken();
-  const sq = { from: [{ collectionId: collection }], orderBy: [{ field: { fieldPath: 'day' }, direction: 'DESCENDING' }], limit: limit || MAX_DOCS };
+  const sq = { from: [{ collectionId: collection }], orderBy: [{ field: { fieldPath: orderField || 'day' }, direction: 'DESCENDING' }], limit: limit || MAX_DOCS };
   if (cut) sq.where = { fieldFilter: { field: { fieldPath: 'day' }, op: 'GREATER_THAN_OR_EQUAL', value: { stringValue: cut } } };
   const r = await fetch('https://firestore.googleapis.com/v1/projects/' + PROJECT + '/databases/(default)/documents:runQuery', {
     method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify({ structuredQuery: sq })
@@ -98,9 +98,10 @@ module.exports = async function handler(req, res) {
     const cut = dayOf(new Date(Date.now() - days * 864e5));
     const shown = (e) => (OPEN && process.env.OPEN_SHOW_EMAILS !== 'true') ? mask(e) : e;   // open mode hides emails unless you allow them
     await readerToken();   // sign in once, then run both queries
-    const [S, E, A] = await Promise.all([query('usage_sessions', cut), query('usage_exams', cut), query('ai_daily', cut).catch(() => [])]);
+    const [S, E, A, U] = await Promise.all([query('usage_sessions', cut), query('usage_exams', cut), query('ai_daily', cut).catch(() => []), query('app_users', null, MAX_DOCS, 'createdAt').catch(() => [])]);
     return res.status(200).json({
       token, days, ai: A,
+      users: U.map((v) => ({ uid: v.uid, name: v.name, email: shown(v.email), provider: v.provider, verified: !!v.emailVerified, createdAt: v.createdAt || 0, lastSignIn: v.lastSignIn || 0, lastSeen: v.lastSeen || 0 })),
       sessions: S.map((v) => ({ uid: v.uid, name: v.name, email: shown(v.email), day: v.day, hour: v.hour, views: v.views || 0, ai: v.ai || 0, device: v.device, installed: !!v.installed, start: v.start || 0, lastSeen: v.lastSeen || 0 })),
       exams: E.map((v) => ({ uid: v.uid, subject: v.subject, pct: v.pct, day: v.day, ts: v.ts || 0 }))
     });
