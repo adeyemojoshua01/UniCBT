@@ -7,6 +7,19 @@
   function dayOf(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function FV() { return firebase.firestore.FieldValue; }
 
+  /* one small record per account: created, last sign-in, method, verified — written when someone signs in, even if they never use the app */
+  function recordAccount(u) {
+    if (!window.firebase || !firebase.firestore) return;
+    try {
+      var m = u.metadata || {}, d = { uid: u.uid, name: u.displayName || '', email: u.email || '', emailVerified: !!u.emailVerified,
+        provider: (u.providerData && u.providerData[0] && u.providerData[0].providerId) || 'password', lastSeen: FV().serverTimestamp() };
+      if (m.creationTime) d.createdAt = new Date(m.creationTime);
+      if (m.lastSignInTime) d.lastSignIn = new Date(m.lastSignInTime);
+      firebase.firestore().collection('app_users').doc(u.uid).set(d, { merge: true }).catch(function () {});
+    } catch (e) {}
+  }
+  function enteredApp() { return document.documentElement.classList.contains('atlas-authed'); }
+
   function begin(u) {
     user = u;
     if (ref || !window.firebase || !firebase.firestore) return;
@@ -49,7 +62,8 @@
   }
   function init() {
     if (!window.firebase || !firebase.auth) return;
-    firebase.auth().onAuthStateChanged(function (u) { if (u) { begin(u); } });
+    firebase.auth().onAuthStateChanged(function (u) { if (!u) return; user = u; recordAccount(u); if (enteredApp()) begin(u); });
+    document.addEventListener('atlas-signed-in', function () { var u = firebase.auth().currentUser; if (u) { user = u; begin(u); } });   /* a visit starts only once the person is really inside */
     var t = 0, iv = setInterval(function () { if (window.app || ++t > 50) { clearInterval(iv); if (window.app) wire(); } }, 200);
     document.addEventListener('visibilitychange', function () { if (document.hidden) flush(); });
     window.addEventListener('pagehide', flush);
