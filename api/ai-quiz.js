@@ -188,82 +188,120 @@ function cleanJson(text) {
   return s.slice(start);
 }
 
+/* ------------------------------------------------------------
+   Normalize one question from the model into the exact shape
+   the frontend (js/ai-quiz-maker.js) expects:
+     {
+       type: 'objective' | 'theory',
+       text: string,
+       options: { A, B, C, D } | undefined,
+       correct: 'A'|'B'|'C'|'D' (objective) or answer text (theory),
+       explanation: string,
+       maxMarks?: number
+     }
+   ------------------------------------------------------------ */
 function normalizeQuestion(q, index) {
   if (!q || typeof q !== 'object') return null;
 
-  const question = String(q.question || q.prompt || q.text || '').trim();
-  if (!question) return null;
+  const questionText = String(q.question || q.prompt || q.text || '').trim();
+  if (!questionText) return null;
 
-  let options = q.options || q.choices || q.answers || [];
-  if (!Array.isArray(options)) options = [];
-  options = options.map((o) => String(o || '').trim()).filter(Boolean);
-
-  let answer = q.answer;
-  if (answer === undefined || answer === null) answer = q.correctAnswer;
-  if (answer === undefined || answer === null) answer = q.correct_answer;
-
-  let answerIndex = -1;
-
-  if (typeof answer === 'number' && answer >= 0 && answer < options.length) {
-    answerIndex = answer;
-  } else if (typeof answer === 'string') {
-    const a = answer.trim();
-
-    // try letter A/B/C/D
-    const letter = a.match(/^[A-D][\).\s-]?/i);
-    if (letter) {
-      const idx = letter[0][0].toUpperCase().charCodeAt(0) - 65;
-      if (idx >= 0 && idx < options.length) answerIndex = idx;
-    }
-
-    // try exact option match
-    if (answerIndex === -1) {
-      const exact = options.findIndex((o) => o.toLowerCase() === a.toLowerCase());
-      if (exact !== -1) answerIndex = exact;
-    }
-
-    // try option contains
-    if (answerIndex === -1) {
-      const contains = options.findIndex(
-        (o) => o.toLowerCase().includes(a.toLowerCase()) || a.toLowerCase().includes(o.toLowerCase())
-      );
-      if (contains !== -1) answerIndex = contains;
-    }
-
-    // try numeric
-    if (answerIndex === -1 && /^\d+$/.test(a)) {
-      const n = Number(a);
-      if (n >= 0 && n < options.length) answerIndex = n;
+  // Options may come as an array or as an object keyed A-D.
+  let optionsArr = q.options || q.choices || q.answers || [];
+  if (!Array.isArray(optionsArr)) {
+    if (optionsArr && typeof optionsArr === 'object') {
+      optionsArr = ['A', 'B', 'C', 'D']
+        .map((k) => optionsArr[k] || optionsArr[k.toLowerCase()])
+        .filter(Boolean);
+    } else {
+      optionsArr = [];
     }
   }
+  optionsArr = optionsArr.map((o) => String(o == null ? '' : o).trim()).filter(Boolean);
+
+  // Pull the answer out of whichever key the model used.
+  let rawAnswer = q.answer;
+  if (rawAnswer === undefined || rawAnswer === null) rawAnswer = q.correctAnswer;
+  if (rawAnswer === undefined || rawAnswer === null) rawAnswer = q.correct_answer;
+  if (rawAnswer === undefined || rawAnswer === null) rawAnswer = q.correct;
 
   const explanation = String(
     q.explanation || q.reason || q.solution || q.rationale || ''
   ).trim();
 
-  if (!options.length) {
-    // theory question — keep it
+  const hasOptions = optionsArr.length > 0;
+
+  if (!hasOptions) {
+    // Theory / fill-in-the-gap: frontend uses `correct` as the model answer text.
     return {
-      id: q.id || `ai-${index}-${Date.now()}`,
-      type: q.type || 'theory',
-      question,
-      options: [],
-      correctAnswer: String(answer || q.referenceAnswer || '').trim(),
-      answer: String(answer || q.referenceAnswer || '').trim(),
-      explanation
+      type: 'theory',
+      text: questionText,
+      correct: String(rawAnswer == null ? '' : rawAnswer).trim(),
+      explanation,
+      maxMarks: Number(q.maxMarks) || 10
     };
+  }
+
+  // Resolve which option is correct (A–D).
+  let answerIndex = -1;
+
+  if (typeof rawAnswer === 'number' && rawAnswer >= 0 && rawAnswer < optionsArr.length) {
+    answerIndex = rawAnswer;
+  } else if (typeof rawAnswer === 'string') {
+    const a = rawAnswer.trim();
+
+    // Letter form: "A", "B.", "C)", etc.
+    const letterMatch = a.match(/^[A-D][\).\s-]?/i);
+    if (letterMatch) {
+      const idx = letterMatch[0][0].toUpperCase().charCodeAt(0) - 65;
+      if (idx >= 0 && idx < optionsArr.length) answerIndex = idx;
+    }
+
+    // Exact text match
+    if (answerIndex === -1) {
+      const exact = optionsArr.findIndex(
+        (o) => o.toLowerCase() === a.toLowerCase()
+      );
+      if (exact !== -1) answerIndex = exact;
+    }
+
+    // Partial text match
+    if (answerIndex === -1) {
+      const contains = optionsArr.findIndex(
+        (o) =>
+          o.toLowerCase().includes(a.toLowerCase()) ||
+          a.toLowerCase().includes(o.toLowerCase())
+      );
+      if (contains !== -1) answerIndex = contains;
+    }
+
+    // Numeric index as string ("0", "2", ...)
+    if (answerIndex === -1 && /^\d+$/.test(a)) {
+      const n = Number(a);
+      if (n >= 0 && n < optionsArr.length) answerIndex = n;
+    }
+  }
+
+  // Use the server's answerIndex if provided and valid.
+  if (answerIndex === -1 && typeof q.answerIndex === 'number') {
+    if (q.answerIndex >= 0 && q.answerIndex < optionsArr.length) {
+      answerIndex = q.answerIndex;
+    }
   }
 
   if (answerIndex === -1) answerIndex = 0;
 
+  const keys = ['A', 'B', 'C', 'D'];
+  const optionsObj = {};
+  keys.forEach((k, i) => {
+    if (optionsArr[i] !== undefined) optionsObj[k] = optionsArr[i];
+  });
+
   return {
-    id: q.id || `ai-${index}-${Date.now()}`,
-    type: q.type || 'mcq',
-    question,
-    options,
-    correctAnswer: options[answerIndex],
-    answer: options[answerIndex],
-    answerIndex,
+    type: 'objective',
+    text: questionText,
+    options: optionsObj,
+    correct: keys[answerIndex],
     explanation
   };
 }
@@ -350,17 +388,20 @@ function buildPrompts(body) {
   const type = String(body.type || 'Multiple choice').toLowerCase();
   const difficulty = String(body.difficulty || 'Easy').toLowerCase();
   const mode = String(body.mode || body.takeMode || 'study').toLowerCase();
-  const isMcq = type.includes('multiple') || type === 'mcq' || type === 'objective';
+  const isMcq =
+    type.includes('multiple') ||
+    type === 'mcq' ||
+    type === 'objective';
 
   const systemPrompt =
     'You are an expert exam question writer for university engineering and mathematics courses. ' +
     'You MUST respond with ONLY valid JSON and no prose, markdown, or code fences.';
 
   const typeRule = isMcq
-    ? 'Each question must have exactly 4 options and exactly one correct answer.'
-    : 'Each question may be theory, short answer, or numerical; omit options if not applicable.';
+    ? 'Each question MUST be multiple choice with exactly 4 options. Set "type" to "objective".'
+    : 'Each question may be theory, short answer, or numerical. Set "type" to "theory" and use "options": [].';
 
-  const userPrompt = `Generate ${count} ${difficulty} ${isMcq ? 'multiple-choice ' : ''}questions on the topic "${topic}"${course ? ` for a ${course} course` : ''}.
+  const userPrompt = `Generate ${count} ${difficulty} questions on the topic "${topic}"${course ? ` for a ${course} course` : ''}.
 
 Rules:
 - ${typeRule}
@@ -374,13 +415,14 @@ Rules:
 Return ONLY a JSON array in this exact shape:
 [
   {
+    "type": "objective" | "theory",
     "question": "question text",
     "options": ["A text", "B text", "C text", "D text"],
-    "correctAnswer": "exact text of the correct option",
+    "correctAnswer": "exact text of the correct option (or model answer for theory)",
     "explanation": "why the answer is correct"
   }
 ]
-For theory questions, use "options": [] and "correctAnswer" as the model answer.`;
+For theory questions, use "type": "theory", "options": [] and "correctAnswer" as the model answer.`;
 
   return { systemPrompt, userPrompt, count };
 }
