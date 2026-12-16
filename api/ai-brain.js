@@ -56,6 +56,7 @@ module.exports = async function handler(req, res) {
     const isImage = body.isImage === true || images.length > 0;
 
     if (isImage ? !images.length : !studentAnswer) return res.status(400).json({ error: 'Required fields missing.' });
+    const user = await stats.who(req);   // who is asking (only if the app sent a sign-in token)
 
     let messages;
     const mathInstructions =
@@ -149,6 +150,7 @@ module.exports = async function handler(req, res) {
           const decoder = new TextDecoder('utf-8');
           let buffer = '';
           let lineBuf = '', lastLine = '', repeats = 0, outLen = 0, stopped = false;
+          let usage = null;
 
           while (true) {
             const { done, value } = await reader.read();
@@ -165,6 +167,7 @@ module.exports = async function handler(req, res) {
               if (line.startsWith('data: ')) {
                 try {
                   const data = JSON.parse(line.slice(6));
+                  if (data.usage) usage = data.usage; else if (data.x_groq && data.x_groq.usage) usage = data.x_groq.usage;   // token counts, when the provider reports them
                   const content = data.choices[0].delta.content || '';
                   if (content) {
                     res.write(content);
@@ -187,7 +190,7 @@ module.exports = async function handler(req, res) {
             if (stopped) { try { await reader.cancel(); } catch (e) { /* ignore */ } break; }
           }
           
-          await stats.bump(p.name, 'ok', { model: candidates[i], headers: completionRes.headers, isImage });   // before the reply ends
+          await stats.bump(p.name, 'ok', Object.assign({ model: candidates[i], headers: completionRes.headers, isImage, kind: 'grade', user }, stats.tokens(usage, messages, outLen, images.length)));   // before the reply ends
           res.end();
           clearTimeout(timer);
           streamSuccess = true;
