@@ -49,7 +49,8 @@
       '<div class="aiq-row"><label>Questions<select id="aiq-count"><option>5</option><option selected>10</option><option>15</option><option>20</option></select></label>' +
       '<label>Type<select id="aiq-type"><option value="mixed">Mixed</option><option value="objective">Multiple choice</option><option value="fill">Fill in the gap</option><option value="theory">Theory</option></select></label>' +
       '<label>Difficulty<select id="aiq-diff"><option value="easy">Easy</option><option value="medium" selected>Medium</option><option value="hard">Hard</option></select></label></div>' +
-      '<label>How do you want to take it?<select id="aiq-mode"><option value="study">Study: see the answer after each question</option><option value="practice">Timed practice: results at the end</option></select></label>' +
+      '<label>Explanations<select id="aiq-detail"><option value="detailed" selected>Detailed: teach me (takes a bit longer)</option><option value="brief">Brief: short answers, faster</option></select></label>' +
+            '<label>How do you want to take it?<select id="aiq-mode"><option value="study">Study: see the answer after each question</option><option value="practice">Timed practice: results at the end</option></select></label>' +
       '<div class="aiq-msg" id="aiq-msg"></div><button class="aiq-go" id="aiq-go" type="button">Create questions</button>' +
       '<p class="aiq-note">AI can make mistakes. Check important answers against your notes or lecturer.</p><div class="aiq-recent" id="aiq-recent"></div></div>';
     document.body.appendChild(b);
@@ -86,7 +87,7 @@
     if (topic.length < 3) { say('Please type a topic first.'); return; }
     busy = true; $('aiq-go').disabled = true; $('aiq-go').textContent = 'Writing your questions…'; say('This can take up to a minute. Please keep this page open.', true);
     fetch('/api/ai-quiz', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ topic: topic, level: $('aiq-level').value, count: Number($('aiq-count').value), type: $('aiq-type').value, difficulty: $('aiq-diff').value }) })
+      body: JSON.stringify({ topic: topic, level: $('aiq-level').value, count: Number($('aiq-count').value), type: $('aiq-type').value, difficulty: $('aiq-diff').value, detail: $('aiq-detail').value }) })
       .then(function (r) {
         return r.text().then(function (t) {
           var j = null; try { j = JSON.parse(t); } catch (e) {}
