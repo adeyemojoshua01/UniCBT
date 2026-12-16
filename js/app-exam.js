@@ -235,7 +235,7 @@ if (isStudy && revealed) {
         // Collapsible Body
         '<div class="p-4 ' + (isCollapsed ? 'hidden' : '') + '">' +
           (q.explanation ? '<div class="mt-1"><div class="text-[11px] uppercase tracking-wider font-bold text-gray-500 mb-1.5">📚 Explanation</div>' +
-            '<div class="explanation-box">' + app.esc(q.explanation).replace(/\n/g, '<br>') +
+            '<div class="explanation-box">' + app.richText(q.explanation).replace(/\n/g, '<br>') +
             '<button onclick="app.openFullScreenExplanation(this)" class="fullscreen-explain-btn blink-btn"><i class="fas fa-expand"></i> View in full screen</button></div></div>' : '') +
           ((!revealed.isCorrect && q.type === 'objective') ?
             '<div class="mt-3 rounded-lg border-l-4 border-green-500 bg-green-50 p-3 text-sm text-green-800">' +
