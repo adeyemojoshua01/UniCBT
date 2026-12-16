@@ -35,5 +35,10 @@ service cloud.firestore {
       allow create, update: if request.auth != null && request.auth.uid == uid && request.resource.data.uid == uid;
       allow read: if isStatsReader();
     }
+
+    // 5) Who uses the AI and how many tokens (written and read only by your private server login)
+    match /ai_users/{id} {
+      allow read, write: if isStatsReader();
+    }
   }
 }
