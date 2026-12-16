@@ -17,7 +17,41 @@ async function token() {
   return cached.token;
 }
 
+// Who is calling? Reads the signed-in user's token if the app sent one (never blocks, never required).
+const idCache = new Map();
+async function who(req) {
+  try {
+    const h = String((req.headers && req.headers.authorization) || ''), t = h.startsWith('Bearer ') ? h.slice(7).trim() : '';
+    if (!t) return null;
+    const c = idCache.get(t); if (c && c.exp > Date.now()) return c.u;
+    const r = await Promise.race([fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + API_KEY, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken: t }) }), new Promise((res) => setTimeout(() => res(null), 2500))]);
+    if (!r || !r.ok) return null;
+    const u = ((await r.json()).users || [])[0]; if (!u) return null;
+    const o = { uid: u.localId, email: u.email || '', name: u.displayName || '' };
+    if (idCache.size > 500) idCache.clear(); idCache.set(t, { u: o, exp: Date.now() + 5 * 60e3 });
+    return o;
+  } catch (e) { return null; }
+}
+// Token numbers: the provider's own count when it gives one, otherwise an estimate (about 4 characters per token).
+function tokens(usage, messages, outChars, nImages) {
+  const pi = usage && (usage.prompt_tokens != null ? usage.prompt_tokens : usage.input_tokens), po = usage && (usage.completion_tokens != null ? usage.completion_tokens : usage.output_tokens);
+  if (pi != null || po != null) return { tokIn: Number(pi) || 0, tokOut: Number(po) || 0, tokEst: false };
+  const text = JSON.stringify(messages || [], (k, v) => (typeof v === 'string' && v.indexOf('data:image') === 0) ? '' : v).length;
+  return { tokIn: Math.ceil(text / 4) + (nImages || 0) * 1000, tokOut: Math.ceil((outChars || 0) / 4), tokEst: true };
+}
+
 const num = (h, k) => { const v = h && h.get ? h.get(k) : null; const n = Number(v); return v !== null && v !== '' && isFinite(n) ? n : null; };
+
+function writes(doc, fields, mask, transforms, outcome, info, day, useT, inc) {
+  const w = [{ update: { name: doc, fields }, updateMask: { fieldPaths: mask }, updateTransforms: transforms }];
+  if (outcome === 'ok') {                                   // one record per person per day: who used the AI and how much
+    const u = info.user && info.user.uid ? info.user : { uid: 'anonymous', name: 'Not signed in', email: '' };
+    const udoc = doc.slice(0, doc.indexOf('/ai_daily/')) + '/ai_users/' + day + '_' + u.uid;
+    w.push({ update: { name: udoc, fields: { day: { stringValue: day }, uid: { stringValue: u.uid }, name: { stringValue: String(u.name || '').slice(0, 80) }, email: { stringValue: String(u.email || '').slice(0, 120) }, lastAt: { timestampValue: new Date().toISOString() } } },
+      updateMask: { fieldPaths: ['day', 'uid', 'name', 'email', 'lastAt'] }, updateTransforms: [inc('requests')].concat(useT) });
+  }
+  return w;
+}
 
 // outcome: 'ok' | 'rate_limited' | 'errors'.  info: { model, headers, status, isImage, message }
 async function doBump(provider, outcome, info) {
@@ -34,11 +68,18 @@ async function doBump(provider, outcome, info) {
   const h = info.headers, snap = { limReq: num(h, 'x-ratelimit-limit-requests'), remReq: num(h, 'x-ratelimit-remaining-requests'), limTok: num(h, 'x-ratelimit-limit-tokens'), remTok: num(h, 'x-ratelimit-remaining-tokens') };
   Object.keys(snap).forEach((k) => { if (snap[k] !== null) { fields[k] = { integerValue: String(Math.round(snap[k])) }; mask.push(k); } });
   const inc = (f) => ({ fieldPath: f, increment: { integerValue: '1' } });
+  const incBy = (f, n) => ({ fieldPath: f, increment: { integerValue: String(Math.max(0, Math.round(n || 0))) } });
   const transforms = [inc(outcome), inc(info.isImage ? 'images' : 'texts')];
+  const useT = [];
+  if (outcome === 'ok') {
+    useT.push(inc(info.kind === 'quiz' ? 'quizzes' : 'gradings'));
+    if (info.tokIn != null) { useT.push(incBy('tokIn', info.tokIn), incBy('tokOut', info.tokOut)); if (info.tokEst) useT.push(inc('tokEst')); }
+    useT.forEach((t) => transforms.push(t));
+  }
   const tok = await token();
   const r = await fetch('https://firestore.googleapis.com/v1/projects/' + PROJECT + '/databases/(default)/documents:commit', {
     method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ writes: [{ update: { name: doc, fields }, updateMask: { fieldPaths: mask }, updateTransforms: transforms }] })
+    body: JSON.stringify({ writes: writes(doc, fields, mask, transforms, outcome, info, day, useT, inc) })
   });
   if (!r.ok) { cached.token = null; throw new Error('commit ' + r.status); }
 }
@@ -47,4 +88,4 @@ async function doBump(provider, outcome, info) {
 async function bump(provider, outcome, info) {
   try { await Promise.race([doBump(provider, outcome, info), new Promise((res) => setTimeout(res, 2000))]); } catch (e) { /* ignore */ }
 }
-module.exports = { bump };
+module.exports = { bump, who, tokens };
