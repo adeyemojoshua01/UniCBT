@@ -47,10 +47,10 @@ function clean(list, want) {
       const order = shuffle([0, 1, 2, 3]);                              // AI likes to put the answer at B or C: mix them
       const options = {}; let correct = 'A';
       order.forEach((src, i) => { const k = 'ABCD'[i]; options[k] = raw[src]; if (src === ci) correct = k; });
-      out.push({ type, text, options, correct, explanation: str(q.explanation, 1500) });
+      out.push({ type, text, options, correct, explanation: str(q.explanation, 2200) });
     } else if (type === 'fill') {
       const correct = str(q.correct || q.answer, 200); if (!correct) return;
-      out.push({ type, text, correct, explanation: str(q.explanation, 1200) });
+      out.push({ type, text, correct, explanation: str(q.explanation, 1600) });
     } else {
       const model = str(q.explanation || q.correct || q.answer, 2500); if (model.length < 15) return;
       out.push({ type, text, correct: model, explanation: model, maxMarks: Math.max(2, Math.min(20, Number(q.maxMarks) || 10)) });
@@ -85,6 +85,7 @@ module.exports = async function handler(req, res) {
     const count = Math.max(3, Math.min(20, Number(b.count) || 10));
     const type = ['mixed', 'objective', 'fill', 'theory'].includes(b.type) ? b.type : 'mixed';
     const diff = ['easy', 'medium', 'hard'].includes(b.difficulty) ? b.difficulty : 'medium';
+    const detailed = b.detail !== 'brief';   // explanations: detailed (default) or brief
     if (topic.length < 3) return res.status(400).json({ error: 'Please type a topic (at least 3 letters).' });
     const user = await stats.who(req);
 
@@ -99,7 +100,12 @@ module.exports = async function handler(req, res) {
       '- Multiple choice: exactly 4 different options A-D, exactly ONE correct. No "all of the above" or "none of the above".\n' +
       '- Fill in the gap: put ____ where the answer goes; the answer is one word, number or short phrase.\n' +
       '- Theory: a question that needs a written answer; give a model answer with the key marking points in "explanation"; "maxMarks" is 5 to 10.\n' +
-      '- Keep every explanation SHORT: under 45 words (theory model answers under 90 words). For calculations, show only the key steps.\n' +
+      (detailed
+        ? '- EXPLANATIONS MUST TEACH, like a good tutor. Write them as separate lines (use \\n between lines), each starting with a plain label, no asterisks:\n' +
+          '  * Multiple choice (90-150 words): "Correct answer: X, and the reason in one sentence." / "How to get it:" the rule or formula used and the working step by step, with numbers for calculations. / "Why the others are wrong:" one short reason for EACH wrong option, naming it (A, C, D...). / "Key idea:" one sentence the student should remember.\n' +
+          '  * Fill in the gap (50-90 words): the answer, why it is right, and one related fact.\n' +
+          '  * Theory: the model answer in 120-220 words as numbered marking points, saying how marks are earned.\n'
+        : '- Keep every explanation SHORT: under 45 words (theory model answers under 90 words). For calculations, show only the key steps.\n') +
       '- Write every formula in LaTeX inside \\( and \\) (never nest them). Example: \\( \\frac{dy}{dx} = 2x \\).\n\n' +
       'Return ONLY JSON in this shape, nothing else:\n' +
       '{"questions":[{"type":"objective","text":"...","options":{"A":"...","B":"...","C":"...","D":"..."},"correct":"B","explanation":"..."},' +
@@ -116,8 +122,9 @@ module.exports = async function handler(req, res) {
         if (Date.now() - started > 50000) break;
         const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), 40000);
         try {
-          const payload = { model, messages: [{ role: 'user', content: prompt }], max_tokens: Math.min(5000, 600 + count * 260), temperature: 0.5 };
+          const payload = { model, messages: [{ role: 'user', content: prompt }], max_tokens: Math.min(7000, 600 + count * (detailed ? 480 : 260)), temperature: 0.5 };
           if (p.name === 'groq') payload.response_format = { type: 'json_object' };
+          if (p.name === 'cloudflare') payload.max_tokens = Math.min(payload.max_tokens, 4096);
           const r = await fetch(p.base + '/chat/completions', { method: 'POST', signal: ctl.signal,
             headers: Object.assign({ Authorization: 'Bearer ' + p.key, 'Content-Type': 'application/json' }, p.extraHeaders || {}), body: JSON.stringify(payload) });
           if (!r.ok) { await stats.bump(p.name, r.status === 429 ? 'rate_limited' : 'errors', { model, headers: r.headers, status: r.status }); lastError = p.name + ' is busy.'; continue; }
