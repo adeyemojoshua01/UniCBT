@@ -1,8 +1,12 @@
 // POST /api/ai-quiz — writes a CBT practice set for ANY topic (no notes needed).
 // Body: { topic, level?, count (3-20), type: mixed|objective|fill|theory, difficulty: easy|medium|hard }
 // Returns: { questions: [ {type, text, options?, correct, explanation, maxMarks?} ], provider, model }
-const stats = require('./_stats');
-const { buildProviders, getModels, getClientIp, rateLimited } = require('./_providers');
+// If a helper file is missing on the server, say so in plain words instead of crashing.
+let stats, buildProviders, getModels, getClientIp, rateLimited, loadError = null;
+try {
+  stats = require('./_stats');
+  ({ buildProviders, getModels, getClientIp, rateLimited } = require('./_providers'));
+} catch (e) { loadError = e.message; }
 
 // LaTeX and JSON both use backslashes: "\theta" would silently become TAB + "heta". Fix the escapes BEFORE parsing.
 const LATEX_LONG = /^(?:frac|theta|beta|begin|times|triangle|therefore|nabla|neq|right|rho|forall|varphi|phi|textbf|text|tau|tan|binom|boldsymbol|newline)/;
@@ -58,6 +62,18 @@ function clean(list, want) {
 
 module.exports = async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
+  if (loadError) return res.status(500).json({ error: 'Server files are missing or broken (' + loadError.split('\n')[0] + '). Upload api/_providers.js and api/_stats.js, then redeploy.' });
+
+  // Open  /api/ai-quiz?check=1  in a browser to see which AI providers and models this feature will use (no keys are shown).
+  if (req.method === 'GET' && req.query && req.query.check) {
+    const out = [];
+    for (const p of buildProviders()) {
+      try { const c = p.noList ? p.pick([], false, []) : (await getModels(p)).list && p.pick((await getModels(p)).list, false, (await getModels(p)).raw); out.push({ provider: p.name, textModels: c.slice(0, 2), status: c.length ? 'ready' : 'no usable model found' }); }
+      catch (e) { out.push({ provider: p.name, status: 'cannot list models: ' + e.message }); }
+    }
+    return res.status(200).json({ order: out.map((x) => x.provider), providers: out, note: 'Same providers and order as AI grading (api/ai-brain.js).' });
+  }
+
   if (req.method !== 'POST') return res.status(405).json({ error: 'Use POST.' });
   try {
     const providers = buildProviders();
