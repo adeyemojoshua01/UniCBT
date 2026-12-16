@@ -27,8 +27,12 @@ table{width:100%;border-collapse:collapse;font-size:.85rem}th,td{text-align:left
  <div><h2>Devices</h2><div class="card" id="devices"></div></div></div>
  <h2>AI quota <span style="text-transform:none;letter-spacing:0;font-weight:400">(days are in UTC)</span></h2>
  <div class="card"><div id="aiAlert"></div><table id="aiTable"></table>
- <div class="axis" style="margin-top:12px"><span>AI requests per day, all providers</span></div><div class="bars" id="aiDaily" style="height:90px"></div>
+ <div class="kpis" id="aiTok" style="margin:14px 0"></div>
+ <div class="axis"><span>AI requests per day, all providers</span></div><div class="bars" id="aiDaily" style="height:90px"></div>
+ <div class="axis" style="margin-top:14px"><span>Tokens used per day (≈ = estimated)</span></div><div class="bars" id="aiTokDaily" style="height:90px"></div>
  <p style="color:var(--dim);font-size:.75rem;margin:10px 0 0">"Limit hits" = times a provider answered "too many requests". "Left" is what the provider reports (Groq does; others may show –). Set your own daily limits in DAILY_LIMITS at the top of this page.</p></div>
+ <h2>Who is using the AI <span style="text-transform:none;letter-spacing:0;font-weight:400">(selected date range)</span></h2>
+ <div class="card"><table id="aiPeople"></table><p style="color:var(--dim);font-size:.75rem;margin:10px 0 0">A token is roughly three-quarters of a word. Handwriting photos cost far more than typed answers. "Not signed in" means the request did not carry a sign-in token. Counts start from when this update went live.</p></div>
  <h2>Subjects (finished exams)</h2><div class="card"><table id="subjects"></table></div>
  <h2>Most active people</h2><div class="card"><table id="people"></table></div>
  <h2>All accounts — from the first to the newest <span id="ucount" style="text-transform:none;letter-spacing:0;font-weight:400"></span></h2>
@@ -92,10 +96,10 @@ function renderExams() {
 }
 function renderAI() {
   var rows = window.__AI || [], today = new Date().toISOString().slice(0, 10), wk = new Date(Date.now() - 6 * 864e5).toISOString().slice(0, 10), P = {};
-  rows.forEach(function (r) { var p = P[r.provider] || (P[r.provider] = { t: { ok: 0, lim: 0, err: 0 }, w: 0, last: null }); if (r.day === today) { p.t.ok += r.ok || 0; p.t.lim += r.rate_limited || 0; p.t.err += r.errors || 0; p.last = r; } if (r.day >= wk) p.w += r.ok || 0; if (!p.any || r.day > p.any.day) p.any = r; });
+  rows.forEach(function (r) { var p = P[r.provider] || (P[r.provider] = { t: { ok: 0, lim: 0, err: 0 }, w: 0, last: null, tokT: 0, tokR: 0, estT: 0, estR: 0 }); var tt = (r.tokIn || 0) + (r.tokOut || 0); p.tokR += tt; if (r.tokEst) p.estR += r.tokEst; if (r.day === today) { p.tokT += tt; if (r.tokEst) p.estT += r.tokEst; } if (r.day === today) { p.t.ok += r.ok || 0; p.t.lim += r.rate_limited || 0; p.t.err += r.errors || 0; p.last = r; } if (r.day >= wk) p.w += r.ok || 0; if (!p.any || r.day > p.any.day) p.any = r; });
   var names = Object.keys(P).sort(), alerts = [];
   function chip(c, t) { return '<b style="color:' + c + '">● ' + t + '</b>'; }
-  $('aiTable').innerHTML = '<tr><th>Provider</th><th>Used today</th><th>Limit hits</th><th>Errors</th><th>Left (reported)</th><th>7 days</th><th>Last limit hit</th><th>Status</th></tr>' + (names.map(function (n) {
+  $('aiTable').innerHTML = '<tr><th>Provider</th><th>Used today</th><th>Limit hits</th><th>Errors</th><th>Left (reported)</th><th>7 days</th><th>Tokens today</th><th>Tokens (range)</th><th>Last limit hit</th><th>Status</th></tr>' + (names.map(function (n) {
     var p = P[n], r = p.last || {}, lim = DAILY_LIMITS[n] || 0, used = p.t.ok + p.t.lim + p.t.err, ts0 = ts(p.any && p.any.lastLimitAt), recent = ts0 && Date.now() - ts0 < 3600e3;
     var left = r.remReq != null ? r.remReq + (r.limReq ? ' / ' + r.limReq : '') + ' requests' : (lim ? Math.max(0, lim - p.t.ok) + ' of ' + lim + ' (estimate)' : '–');
     var pct = r.remReq != null && r.limReq ? 1 - r.remReq / r.limReq : (lim ? p.t.ok / lim : 0), st;
@@ -103,8 +107,8 @@ function renderAI() {
     else if (pct >= 1) { st = chip('#e57d93', 'USED UP'); alerts.push(n + ' looks used up for today'); }
     else if (p.t.lim > 0 || pct >= 0.8) { st = chip('#d9b24c', 'NEARLY FULL'); alerts.push(n + ' is nearly full (' + Math.round(pct * 100) + '%)'); }
     else st = chip('#4cc9a0', used ? 'OK' : 'idle');
-    return '<tr><td><b>' + esc(n) + '</b></td><td>' + used + (lim ? ' / ' + lim : '') + '</td><td>' + p.t.lim + '</td><td>' + p.t.err + '</td><td>' + left + '</td><td>' + p.w + '</td><td>' + (ts0 ? new Date(ts0).toLocaleString() : '–') + '</td><td>' + st + '</td></tr>';
-  }).join('') || '<tr><td colspan="8">No AI grading recorded yet. Grade one theory answer in the app, then refresh.</td></tr>');
+    return '<tr><td><b>' + esc(n) + '</b></td><td>' + used + (lim ? ' / ' + lim : '') + '</td><td>' + p.t.lim + '</td><td>' + p.t.err + '</td><td>' + left + '</td><td>' + p.w + '</td><td>' + tk(p.tokT, p.estT) + '</td><td>' + tk(p.tokR, p.estR) + '</td><td>' + (ts0 ? new Date(ts0).toLocaleString() : '–') + '</td><td>' + st + '</td></tr>';
+  }).join('') || '<tr><td colspan="10">No AI grading recorded yet. Grade one theory answer in the app, then refresh.</td></tr>');
   $('aiAlert').innerHTML = alerts.length ? '<p style="color:#e57d93;margin:0 0 10px"><b>Attention:</b> ' + esc(alerts.join(' · ')) + '</p>' : '';
   var dayTot = {}; rows.forEach(function (r) { dayTot[r.day] = (dayTot[r.day] || 0) + (r.ok || 0); });
   var labs = [], vals = []; for (var i = 13; i >= 0; i--) { var dd = new Date(Date.now() - i * 864e5).toISOString().slice(0, 10); labs.push(dd); vals.push(dayTot[dd] || 0); }
@@ -132,8 +136,28 @@ $('uq').oninput = function () { uLimit = 100; renderAccounts(); };
 $('uf').onchange = function () { uLimit = 100; renderAccounts(); };
 $('usort').onclick = function () { uSort = uSort === 'asc' ? 'desc' : 'asc'; this.textContent = uSort === 'asc' ? 'Oldest first' : 'Newest first'; renderAccounts(); };
 $('umore').onclick = function () { uLimit += 100; renderAccounts(); };
+function nf(n) { n = Number(n) || 0; return n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e4 ? Math.round(n / 1e3) + 'k' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'k' : String(n); }
+function tk(n, est) { return n ? (est ? '≈ ' : '') + nf(n) : '–'; }
+function renderAIPeople() {
+  var rows = window.__AIU || [], by = {}, tot = 0, kin = 0, kout = 0, gr = 0, qz = 0, est = 0, req = 0;
+  rows.forEach(function (r) {
+    var u = by[r.uid] || (by[r.uid] = { name: r.name, email: r.email, n: 0, g: 0, q: 0, ti: 0, to: 0, est: 0, last: 0 });
+    u.n += r.requests || 0; u.g += r.gradings || 0; u.q += r.quizzes || 0; u.ti += r.tokIn || 0; u.to += r.tokOut || 0; u.est += r.tokEst || 0; u.last = Math.max(u.last, ts(r.lastAt)); if (r.name) { u.name = r.name; u.email = r.email; }
+    kin += r.tokIn || 0; kout += r.tokOut || 0; gr += r.gradings || 0; qz += r.quizzes || 0; est += r.tokEst || 0; req += r.requests || 0;
+  });
+  tot = kin + kout;
+  var today = new Date().toISOString().slice(0, 10), tToday = 0; rows.forEach(function (r) { if (r.day === today) tToday += (r.tokIn || 0) + (r.tokOut || 0); });
+  var kp = [[tk(tToday, est), 'Tokens today'], [tk(tot, est), 'Tokens in range'], [nf(kin) + ' / ' + nf(kout), 'Sent / written'], [gr, 'Grading requests'], [qz, 'Quiz sets made'], [Object.keys(by).length, 'People using AI'], [req ? nf(Math.round(tot / req)) : '–', 'Tokens per request']];
+  $('aiTok').innerHTML = kp.map(function (k) { return '<div class="k"><b>' + k[0] + '</b><span>' + k[1] + '</span></div>'; }).join('');
+  var list = Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return (b.ti + b.to) - (a.ti + a.to); }).slice(0, 50);
+  $('aiPeople').innerHTML = '<tr><th>#</th><th>Name</th><th>Email</th><th>Requests</th><th>Grading</th><th>Quizzes</th><th>Tokens in</th><th>Tokens out</th><th>Total</th><th>Share</th><th>Last used</th></tr>' +
+    (list.map(function (u, i) { return '<tr><td>' + (i + 1) + '</td><td>' + esc(u.name || '–') + '</td><td>' + esc(u.email) + '</td><td>' + u.n + '</td><td>' + u.g + '</td><td>' + u.q + '</td><td>' + nf(u.ti) + '</td><td>' + nf(u.to) + '</td><td><b>' + tk(u.ti + u.to, u.est) + '</b></td><td>' + (tot ? Math.round((u.ti + u.to) / tot * 100) + '%' : '–') + '</td><td>' + (u.last ? fmt(u.last) : '–') + '</td></tr>'; }).join('') || '<tr><td colspan="11">No AI use recorded yet in this range.</td></tr>');
+  var dt = {}; rows.forEach(function (r) { dt[r.day] = (dt[r.day] || 0) + (r.tokIn || 0) + (r.tokOut || 0); });
+  var labs = [], vals = []; for (var i = 13; i >= 0; i--) { var dd = new Date(Date.now() - i * 864e5).toISOString().slice(0, 10); labs.push(dd); vals.push(dt[dd] || 0); }
+  bars($('aiTokDaily'), vals, function (i) { return labs[i]; });
+}
 var __r0 = render;
-render = function (S, E, d) { __r0(S, E, d); window.__S = S; window.__E = E; vLimit = 100; renderVisits(); renderExams(); renderAI(); uLimit = 100; renderAccounts(); };
+render = function (S, E, d) { __r0(S, E, d); window.__S = S; window.__E = E; vLimit = 100; renderVisits(); renderExams(); renderAI(); renderAIPeople(); uLimit = 100; renderAccounts(); };
 $('vq').oninput = function () { vLimit = 100; renderVisits(); };
 $('more').onclick = function () { vLimit += 100; renderVisits(); };
 $('people').onclick = function (e) { var tr = e.target.closest && e.target.closest('tr'); if (tr && tr.getAttribute('data-q') != null) { $('vq').value = tr.getAttribute('data-q'); vLimit = 100; renderVisits(); $('visits').scrollIntoView({ behavior: 'smooth' }); } };
@@ -158,7 +182,7 @@ function diag() {
     $('diag').innerHTML = '<b style="color:#e57d93">The dashboard cannot reach its data service.</b><br><span style="color:var(--dim)">' + esc(/Unexpected token|JSON/.test(e.message) ? 'The address /api/admin-stats returned a web page instead of data (not found). Make sure admin-stats.js is inside the "api" folder at the top of your project, then redeploy.' : e.message) + '</span>';
   });
 }
-function done(j) { TOKEN = j.token || null; try { if (TOKEN) sessionStorage.setItem('adm_tok', TOKEN); } catch (e) {} $('out').style.display = TOKEN ? '' : 'none'; $('pw').value = ''; $('msg').textContent = ''; window.__AI = j.ai || []; window.__U = j.users || []; show(true); render(j.sessions, j.exams, j.days); if (!j.sessions.length) diag(); else $('diag').classList.add('hide'); }
+function done(j) { TOKEN = j.token || null; try { if (TOKEN) sessionStorage.setItem('adm_tok', TOKEN); } catch (e) {} $('out').style.display = TOKEN ? '' : 'none'; $('pw').value = ''; $('msg').textContent = ''; window.__AI = j.ai || []; window.__AIU = j.aiUsers || []; window.__U = j.users || []; show(true); render(j.sessions, j.exams, j.days); if (!j.sessions.length) diag(); else $('diag').classList.add('hide'); }
 function failed(e) { if (e.status !== 401) { show(true); diag(); return; } TOKEN = null; try { sessionStorage.removeItem('adm_tok'); } catch (x) {} show(false); $('msg').textContent = e.status === 401 && !$('pw').value ? '' : e.message; $('go').disabled = false; }
 function load() { ask(TOKEN ? { token: TOKEN } : {}).then(done, failed); }
 $('go').onclick = function () { $('go').disabled = true; $('msg').textContent = ''; ask({ password: $('pw').value }).then(done, failed); };
