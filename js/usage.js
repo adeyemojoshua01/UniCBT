@@ -60,8 +60,24 @@
     ['submitTheoryText', 'submitTheoryImage'].forEach(function (n) { wrap(n, function () { bump('ai'); }); });
     wrap('showSimplifiedResult', logExam);
   }
+  /* tell the AI service WHO is asking (for the usage dashboard): attach the sign-in token to AI requests */
+  function tagAiRequests() {
+    if (window.__aiTagged) return; window.__aiTagged = true;
+    var _fetch = window.fetch.bind(window);
+    window.fetch = function (input, init) {
+      var url = typeof input === 'string' ? input : (input && input.url) || '';
+      var u = window.firebase && firebase.auth && firebase.auth().currentUser;
+      if (!/\/api\/ai-(brain|quiz)/.test(url) || !u) return _fetch(input, init);
+      return u.getIdToken().then(function (tok) {
+        var h = new Headers((init && init.headers) || (typeof input !== 'string' && input.headers) || {});
+        h.set('Authorization', 'Bearer ' + tok);
+        return _fetch(input, Object.assign({}, init || {}, { headers: h }));
+      }, function () { return _fetch(input, init); });
+    };
+  }
   function init() {
     if (!window.firebase || !firebase.auth) return;
+    tagAiRequests();
     firebase.auth().onAuthStateChanged(function (u) { if (!u) return; user = u; recordAccount(u); if (enteredApp()) begin(u); });
     document.addEventListener('atlas-signed-in', function () { var u = firebase.auth().currentUser; if (u) { user = u; begin(u); } });   /* a visit starts only once the person is really inside */
     var t = 0, iv = setInterval(function () { if (window.app || ++t > 50) { clearInterval(iv); if (window.app) wire(); } }, 200);
