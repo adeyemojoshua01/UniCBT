@@ -5,7 +5,7 @@
 let stats, buildProviders, getModels, getClientIp, rateLimited, loadError = null;
 try {
   stats = require('./_stats');
-  ({ buildProviders, getModels, getClientIp, rateLimited } = require('./_providers'));
+  ({ buildProviders, getModels, getClientIp, rateLimited } = require('../lib/ai-providers'));
 } catch (e) { loadError = e.message; }
 
 // LaTeX and JSON both use backslashes: "\theta" would silently become TAB + "heta". Fix the escapes BEFORE parsing.
@@ -62,7 +62,7 @@ function clean(list, want) {
 
 module.exports = async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
-  if (loadError) return res.status(500).json({ error: 'Server files are missing or broken (' + loadError.split('\n')[0] + '). Upload api/_providers.js and api/_stats.js, then redeploy.' });
+  if (loadError) return res.status(500).json({ error: 'Server files are missing or broken (' + loadError.split('\n')[0] + '). Upload lib/ai-providers.js (in a folder called lib, next to the api folder) and api/_stats.js, then redeploy.' });
 
   // Open  /api/ai-quiz?check=1  in a browser to see which AI providers and models this feature will use (no keys are shown).
   if (req.method === 'GET' && req.query && req.query.check) {
