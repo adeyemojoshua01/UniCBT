@@ -98,9 +98,10 @@ module.exports = async function handler(req, res) {
     const cut = dayOf(new Date(Date.now() - days * 864e5));
     const shown = (e) => (OPEN && process.env.OPEN_SHOW_EMAILS !== 'true') ? mask(e) : e;   // open mode hides emails unless you allow them
     await readerToken();   // sign in once, then run both queries
-    const [S, E, A, U] = await Promise.all([query('usage_sessions', cut), query('usage_exams', cut), query('ai_daily', cut).catch(() => []), query('app_users', null, MAX_DOCS, 'createdAt').catch(() => [])]);
+    const [S, E, A, U, AU] = await Promise.all([query('usage_sessions', cut), query('usage_exams', cut), query('ai_daily', cut).catch(() => []), query('app_users', null, MAX_DOCS, 'createdAt').catch(() => []), query('ai_users', cut).catch(() => [])]);
     return res.status(200).json({
       token, days, ai: A,
+      aiUsers: AU.map((v) => ({ day: v.day, uid: v.uid, name: v.name, email: shown(v.email), requests: v.requests || 0, gradings: v.gradings || 0, quizzes: v.quizzes || 0, tokIn: v.tokIn || 0, tokOut: v.tokOut || 0, tokEst: v.tokEst || 0, lastAt: v.lastAt || 0 })),
       users: U.map((v) => ({ uid: v.uid, name: v.name, email: shown(v.email), provider: v.provider, verified: !!v.emailVerified, createdAt: v.createdAt || 0, lastSignIn: v.lastSignIn || 0, lastSeen: v.lastSeen || 0 })),
       sessions: S.map((v) => ({ uid: v.uid, name: v.name, email: shown(v.email), day: v.day, hour: v.hour, views: v.views || 0, ai: v.ai || 0, device: v.device, installed: !!v.installed, start: v.start || 0, lastSeen: v.lastSeen || 0 })),
       exams: E.map((v) => ({ uid: v.uid, subject: v.subject, pct: v.pct, day: v.day, ts: v.ts || 0 }))
