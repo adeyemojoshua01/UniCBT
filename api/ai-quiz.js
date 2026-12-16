@@ -147,26 +147,29 @@ async function getModels(p, fresh) {
   return modelCaches[p.name];
 }
 
+/* ---------- Resilient JSON cleaning & salvaging ---------- */
 function cleanJson(text) {
   if (!text) return '';
   let s = String(text).trim();
 
-  // strip markdown fences
-  s = s.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '');
+  // strip code fences anywhere
+  s = s.replace(/```(?:json)?\s*/gi, '').replace(/```/g, '');
 
-  // find first [ or {
+  // find the first [ or {
   const start = s.search(/[\[{]/);
   if (start === -1) return s;
+  s = s.slice(start);
 
-  const open = s[start];
+  const open = s[0];
   const close = open === '[' ? ']' : '}';
 
-  // naive balanced scan, respecting strings
+  // trim to matching closing bracket if present
   let depth = 0;
   let inStr = false;
   let esc = false;
+  let matchedEnd = -1;
 
-  for (let i = start; i < s.length; i++) {
+  for (let i = 0; i < s.length; i++) {
     const ch = s[i];
     if (inStr) {
       if (esc) esc = false;
@@ -174,39 +177,116 @@ function cleanJson(text) {
       else if (ch === '"') inStr = false;
       continue;
     }
-    if (ch === '"') {
-      inStr = true;
-      continue;
-    }
+    if (ch === '"') { inStr = true; continue; }
     if (ch === open) depth++;
     else if (ch === close) {
       depth--;
-      if (depth === 0) return s.slice(start, i + 1);
+      if (depth === 0) {
+        matchedEnd = i;
+        break;
+      }
     }
   }
 
-  return s.slice(start);
+  if (matchedEnd !== -1) s = s.slice(0, matchedEnd + 1);
+
+  // remove trailing commas before } or ]
+  s = s.replace(/,\s*([}\]])/g, '$1');
+
+  return s;
 }
 
-/* ------------------------------------------------------------
-   Normalize one question from the model into the exact shape
-   the frontend (js/ai-quiz-maker.js) expects:
-     {
-       type: 'objective' | 'theory',
-       text: string,
-       options: { A, B, C, D } | undefined,
-       correct: 'A'|'B'|'C'|'D' (objective) or answer text (theory),
-       explanation: string,
-       maxMarks?: number
-     }
-   ------------------------------------------------------------ */
+function extractQuestionsFromParsed(p) {
+  if (!p) return null;
+  if (Array.isArray(p)) return p;
+  if (typeof p === 'object') {
+    if (Array.isArray(p.questions)) return p.questions;
+    if (Array.isArray(p.items)) return p.items;
+    if (Array.isArray(p.data)) return p.data;
+  }
+  return null;
+}
+
+function parseAiQuestions(rawText) {
+  const cleaned = cleanJson(rawText);
+
+  // 1) Straight JSON.parse
+  try {
+    const p = JSON.parse(cleaned);
+    const qs = extractQuestionsFromParsed(p);
+    if (qs && qs.length) return qs;
+  } catch (e) {
+    // fall through to salvage
+  }
+
+  // 2) Salvage complete {...} objects from a truncated or noisy array
+  const objs = [];
+  let depth = 0;
+  let inStr = false;
+  let esc = false;
+  let startIdx = -1;
+
+  for (let i = 0; i < cleaned.length; i++) {
+    const ch = cleaned[i];
+    if (inStr) {
+      if (esc) esc = false;
+      else if (ch === '\\') esc = true;
+      else if (ch === '"') inStr = false;
+      continue;
+    }
+    if (ch === '"') { inStr = true; continue; }
+    if (ch === '{') {
+      if (depth === 0) startIdx = i;
+      depth++;
+    } else if (ch === '}') {
+      depth--;
+      if (depth === 0 && startIdx !== -1) {
+        const chunk = cleaned.slice(startIdx, i + 1);
+        try {
+          const o = JSON.parse(chunk);
+          if (
+            o &&
+            typeof o === 'object' &&
+            (o.question || o.prompt || o.text || o.correctAnswer || o.answer)
+          ) {
+            objs.push(o);
+          }
+        } catch (e) {
+          // ignore malformed individual object
+        }
+        startIdx = -1;
+      }
+    }
+  }
+
+  if (objs.length) return objs;
+
+  // 3) Last resort: close an unclosed top-level array after last complete object
+  if (cleaned[0] === '[') {
+    const lastClose = cleaned.lastIndexOf('}');
+    if (lastClose > 0) {
+      let attempt = cleaned.slice(0, lastClose + 1) + ']';
+      attempt = attempt.replace(/,\s*([}\]])/g, '$1');
+      try {
+        const p = JSON.parse(attempt);
+        const qs = extractQuestionsFromParsed(p);
+        if (qs && qs.length) return qs;
+      } catch (e) {
+        // give up
+      }
+    }
+  }
+
+  return null;
+}
+
+/* ---------- Normalize to the exact frontend shape ---------- */
 function normalizeQuestion(q, index) {
   if (!q || typeof q !== 'object') return null;
 
   const questionText = String(q.question || q.prompt || q.text || '').trim();
   if (!questionText) return null;
 
-  // Options may come as an array or as an object keyed A-D.
   let optionsArr = q.options || q.choices || q.answers || [];
   if (!Array.isArray(optionsArr)) {
     if (optionsArr && typeof optionsArr === 'object') {
@@ -217,9 +297,10 @@ function normalizeQuestion(q, index) {
       optionsArr = [];
     }
   }
-  optionsArr = optionsArr.map((o) => String(o == null ? '' : o).trim()).filter(Boolean);
+  optionsArr = optionsArr
+    .map((o) => String(o == null ? '' : o).trim())
+    .filter(Boolean);
 
-  // Pull the answer out of whichever key the model used.
   let rawAnswer = q.answer;
   if (rawAnswer === undefined || rawAnswer === null) rawAnswer = q.correctAnswer;
   if (rawAnswer === undefined || rawAnswer === null) rawAnswer = q.correct_answer;
@@ -232,7 +313,6 @@ function normalizeQuestion(q, index) {
   const hasOptions = optionsArr.length > 0;
 
   if (!hasOptions) {
-    // Theory / fill-in-the-gap: frontend uses `correct` as the model answer text.
     return {
       type: 'theory',
       text: questionText,
@@ -242,7 +322,6 @@ function normalizeQuestion(q, index) {
     };
   }
 
-  // Resolve which option is correct (A–D).
   let answerIndex = -1;
 
   if (typeof rawAnswer === 'number' && rawAnswer >= 0 && rawAnswer < optionsArr.length) {
@@ -250,14 +329,12 @@ function normalizeQuestion(q, index) {
   } else if (typeof rawAnswer === 'string') {
     const a = rawAnswer.trim();
 
-    // Letter form: "A", "B.", "C)", etc.
     const letterMatch = a.match(/^[A-D][\).\s-]?/i);
     if (letterMatch) {
       const idx = letterMatch[0][0].toUpperCase().charCodeAt(0) - 65;
       if (idx >= 0 && idx < optionsArr.length) answerIndex = idx;
     }
 
-    // Exact text match
     if (answerIndex === -1) {
       const exact = optionsArr.findIndex(
         (o) => o.toLowerCase() === a.toLowerCase()
@@ -265,7 +342,6 @@ function normalizeQuestion(q, index) {
       if (exact !== -1) answerIndex = exact;
     }
 
-    // Partial text match
     if (answerIndex === -1) {
       const contains = optionsArr.findIndex(
         (o) =>
@@ -275,14 +351,12 @@ function normalizeQuestion(q, index) {
       if (contains !== -1) answerIndex = contains;
     }
 
-    // Numeric index as string ("0", "2", ...)
     if (answerIndex === -1 && /^\d+$/.test(a)) {
       const n = Number(a);
       if (n >= 0 && n < optionsArr.length) answerIndex = n;
     }
   }
 
-  // Use the server's answerIndex if provided and valid.
   if (answerIndex === -1 && typeof q.answerIndex === 'number') {
     if (q.answerIndex >= 0 && q.answerIndex < optionsArr.length) {
       answerIndex = q.answerIndex;
@@ -307,7 +381,7 @@ function normalizeQuestion(q, index) {
 }
 
 async function tryProvider(p, body, maxOut) {
-  const isImage = false; // question generation is text-only here
+  const isImage = false;
   let models = [];
 
   if (p.noList) {
@@ -331,7 +405,7 @@ async function tryProvider(p, body, maxOut) {
       const payload = {
         model,
         messages,
-        temperature: 0.7,
+        temperature: 0.4,
         max_tokens: Math.min(maxOut || 4096, 8192)
       };
 
@@ -384,10 +458,14 @@ async function tryProvider(p, body, maxOut) {
 function buildPrompts(body) {
   const topic = String(body.topic || 'General knowledge').trim();
   const course = String(body.courseLevel || body.level || '').trim();
-  const count = Math.max(1, Math.min(50, Number(body.questions || body.count) || 10));
+  const count = Math.max(
+    1,
+    Math.min(20, Number(body.questions || body.count) || 10)
+  );
   const type = String(body.type || 'Multiple choice').toLowerCase();
   const difficulty = String(body.difficulty || 'Easy').toLowerCase();
   const mode = String(body.mode || body.takeMode || 'study').toLowerCase();
+
   const isMcq =
     type.includes('multiple') ||
     type === 'mcq' ||
@@ -395,7 +473,8 @@ function buildPrompts(body) {
 
   const systemPrompt =
     'You are an expert exam question writer for university engineering and mathematics courses. ' +
-    'You MUST respond with ONLY valid JSON and no prose, markdown, or code fences.';
+    'You MUST respond with ONLY valid JSON and no prose, markdown, or code fences. ' +
+    'Never truncate the JSON. Close every bracket and brace.';
 
   const typeRule = isMcq
     ? 'Each question MUST be multiple choice with exactly 4 options. Set "type" to "objective".'
@@ -411,14 +490,15 @@ Rules:
 - Include a concise explanation for each question.
 - Use LaTeX for math inside \\( ... \\) or \\[ ... \\].
 - ${mode === 'study' ? 'Explanations are shown immediately after each question.' : 'Answers will be shown after the exam.'}
+- Keep output compact so all ${count} questions fit inside the token limit.
 
 Return ONLY a JSON array in this exact shape:
 [
   {
-    "type": "objective" | "theory",
+    "type": "objective",
     "question": "question text",
     "options": ["A text", "B text", "C text", "D text"],
-    "correctAnswer": "exact text of the correct option (or model answer for theory)",
+    "correctAnswer": "exact text of the correct option",
     "explanation": "why the answer is correct"
   }
 ]
@@ -479,26 +559,15 @@ module.exports = async function handler(req, res) {
       });
     }
 
-    const rawJson = cleanJson(result.text);
-    let parsed;
-
-    try {
-      parsed = JSON.parse(rawJson);
-    } catch (e) {
-      console.error('ai-quiz JSON parse failed:', result.text && result.text.slice(0, 500));
-      return res.status(502).json({
-        error: 'The AI returned an invalid question format. Please try again.'
-      });
-    }
-
-    // accept { questions: [...] } or [...]
-    let list = Array.isArray(parsed)
-      ? parsed
-      : parsed.questions || parsed.items || parsed.data || [];
+    const list = parseAiQuestions(result.text);
 
     if (!Array.isArray(list) || !list.length) {
+      console.error(
+        'ai-quiz JSON parse failed:',
+        result.text && result.text.slice(0, 800)
+      );
       return res.status(502).json({
-        error: 'The AI returned no questions. Please try again.'
+        error: 'The AI returned an invalid question format. Please try again.'
       });
     }
 
