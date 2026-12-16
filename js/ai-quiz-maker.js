@@ -86,8 +86,15 @@
     if (topic.length < 3) { say('Please type a topic first.'); return; }
     busy = true; $('aiq-go').disabled = true; $('aiq-go').textContent = 'Writing your questions…'; say('This can take up to a minute. Please keep this page open.', true);
     fetch('/api/ai-quiz', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ topic: topic, level: $('aiq-level').value, count: Number($('aiq-count').value), type: $('aiq-type').value, difficulty: $('aiq-diff').value, mode: $('aiq-mode').value }) })
-      .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'The AI is busy. Please try again.'); return j; }, function () { throw new Error('The AI service did not answer. Please try again.'); }); })
+    body: JSON.stringify({
+  topic: topic,
+  level: $('aiq-level').value,
+  count: Number($('aiq-count').value),
+  type: $('aiq-type').value,
+  difficulty: $('aiq-diff').value,
+  mode: $('aiq-mode').value
+})
+       .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'The AI is busy. Please try again.'); return j; }, function () { throw new Error('The AI service did not answer. Please try again.'); }); })
       .then(function (j) {
         var qs = (j.questions || []).map(function (q) {
           var o = { type: q.type, text: fix(q.text), correct: q.type === 'objective' ? q.correct : (q.type === 'theory' ? fix(q.correct) : q.correct), explanation: fix(q.explanation) };
