@@ -86,6 +86,7 @@ module.exports = async function handler(req, res) {
     const type = ['mixed', 'objective', 'fill', 'theory'].includes(b.type) ? b.type : 'mixed';
     const diff = ['easy', 'medium', 'hard'].includes(b.difficulty) ? b.difficulty : 'medium';
     if (topic.length < 3) return res.status(400).json({ error: 'Please type a topic (at least 3 letters).' });
+    const user = await stats.who(req);
 
     const mix = type === 'mixed' ? 'about 70% multiple choice (type "objective"), 20% fill in the gap (type "fill"), 10% short theory (type "theory")'
       : type === 'objective' ? 'all multiple choice (type "objective")' : type === 'fill' ? 'all fill in the gap (type "fill")' : 'all short theory questions (type "theory")';
@@ -124,7 +125,7 @@ module.exports = async function handler(req, res) {
           const parsed = parseLoose(j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content);
           if (parsed && parsed.error) { return res.status(422).json({ error: String(parsed.error).slice(0, 200) }); }
           const questions = clean(parsed.questions || parsed, count);
-          if (questions.length >= need) { await stats.bump(p.name, 'ok', { model, headers: r.headers }); return res.status(200).json({ questions, provider: p.name, model }); }
+          if (questions.length >= need) { await stats.bump(p.name, 'ok', Object.assign({ model, headers: r.headers, kind: 'quiz', user }, stats.tokens(j.usage, payload.messages, String((j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '').length, 0))); return res.status(200).json({ questions, provider: p.name, model }); }
           await stats.bump(p.name, 'errors', { model, message: 'too few valid questions (' + questions.length + ')' });
           lastError = 'The AI returned too few usable questions.';
         } catch (e) { lastError = e.name === 'AbortError' ? 'The AI took too long.' : (e.message || lastError); }
