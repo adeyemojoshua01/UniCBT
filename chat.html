@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>Private</title>
+<style>
+:root{--bg:#060912;--card:#0e1526;--card2:#131c31;--rule:rgba(239,233,218,.12);--tx:#efe9da;--dim:#9aa3b8;--gold:#d9b24c}
+*{box-sizing:border-box}html,body{height:100%}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+button,input,textarea{font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--rule);border-radius:10px;padding:9px 12px}button{cursor:pointer}button.gold{background:var(--gold);color:#17110a;border:0;font-weight:700}
+.hide{display:none!important}#gate{max-width:340px;margin:16vh auto;text-align:center}#gate input{width:100%;margin:10px 0 6px}#gate p{color:#e57d93;min-height:22px}
+#app{display:flex;flex-direction:column;height:100%}.bar{display:flex;gap:8px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--rule)}.bar b{font:500 1.25rem Georgia,serif;flex:1}
+.tabs{display:flex;gap:6px}.tabs button.on{background:var(--gold);color:#17110a;border:0;font-weight:700}
+.main{flex:1;display:flex;min-height:0}
+#side{width:320px;border-right:1px solid var(--rule);display:flex;flex-direction:column;min-height:0}#side .top{padding:10px;display:flex;gap:6px}#side .top input{flex:1;min-width:0}
+#chats{flex:1;overflow-y:auto}.ch{padding:11px 14px;border-bottom:1px solid var(--rule);cursor:pointer}.ch:hover,.ch.on{background:var(--card2)}.ch b{display:flex;justify-content:space-between;gap:8px}.ch small{display:block;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.un{background:#c8344f;color:#fff;border-radius:999px;font-size:.7rem;padding:0 7px;min-width:20px;text-align:center}
+#pane{flex:1;display:flex;flex-direction:column;min-width:0}#head{padding:12px 14px;border-bottom:1px solid var(--rule)}#head small{color:var(--dim)}
+#msgs{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:8px}.m{max-width:80%;padding:9px 13px;border-radius:16px;white-space:pre-wrap;overflow-wrap:anywhere}.m small{display:block;font-size:.68rem;opacity:.6;margin-top:3px}
+.mu{align-self:flex-start;background:var(--card2);border:1px solid var(--rule);border-bottom-left-radius:4px}.ma{align-self:flex-end;background:var(--gold);color:#17110a;border-bottom-right-radius:4px}
+#form{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--rule)}#form textarea{flex:1;resize:none;height:46px}
+.empty{margin:auto;color:var(--dim);text-align:center;padding:20px}
+#ann{padding:16px;overflow-y:auto;flex:1;max-width:720px}#ann input,#ann textarea{width:100%;margin:6px 0 10px}#ann textarea{height:130px}.bc{border:1px solid var(--rule);border-radius:12px;padding:10px 12px;margin-bottom:8px;background:var(--card)}.bc small{color:var(--dim)}
+#pick{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:9}#pick .box{background:var(--card);border:1px solid var(--rule);border-radius:16px;width:min(92vw,420px);max-height:80vh;overflow:auto;padding:14px}#pick input{width:100%;margin-bottom:8px}
+@media(max-width:760px){#side{width:100%}#side.hide2{display:none}#pane.hide2{display:none}}
+</style></head><body>
+<div id="gate"><h1 style="font:500 1.7rem Georgia,serif">Private</h1><input id="pw" type="password" placeholder="Password" autocomplete="current-password"><button class="gold" id="go" style="width:100%">Open</button><p id="msg"></p></div>
+<div id="app" class="hide">
+ <div class="bar"><b>Messages</b><div class="tabs"><button id="tChats" class="on">Chats</button><button id="tAnn">Announce</button></div><button id="out">Lock</button></div>
+ <div class="main" id="mainChats">
+  <div id="side"><div class="top"><input id="sq" placeholder="Search chats…"><button id="newc" class="gold">New</button></div><div id="chats"></div></div>
+  <div id="pane" class="hide2"><div id="head"><button id="back" class="hide" style="margin-right:8px">←</button><b id="hn">Choose a chat</b> <small id="he"></small></div><div id="msgs"><div class="empty">Pick a student on the left, or press New to start a chat.</div></div>
+   <form id="form" class="hide"><textarea id="text" placeholder="Write a message…"></textarea><button class="gold" type="submit">Send</button></form></div>
+ </div>
+ <div class="main hide" id="mainAnn"><div id="ann"><h2 style="margin:0 0 4px;font:500 1.3rem Georgia,serif">Send to everyone</h2><p style="color:var(--dim);margin:0 0 10px">Every student sees this in their Messages the next time they open the app.</p>
+  <input id="at" maxlength="80" placeholder="Title (optional)"><textarea id="ax" maxlength="2000" placeholder="Your announcement…"></textarea><button class="gold" id="asend">Send to all students</button> <span id="amsg" style="margin-left:8px;color:var(--dim)"></span>
+  <h2 style="margin:26px 0 8px;font:500 1.1rem Georgia,serif">Recent announcements</h2><div id="bcl"></div></div></div>
+</div>
+<script>
+var $=function(i){return document.getElementById(i)};
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function fmt(ms){return ms?new Date(ms).toLocaleString([],{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):''}
+var TOKEN=null;try{TOKEN=sessionStorage.getItem('chat_tok')}catch(e){}
+var cur=null,chats=[],timer=null;
+function api(action,extra){var b=Object.assign({action:action},extra||{});if(TOKEN)b.token=TOKEN;
+ return fetch('/api/admin-chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(function(r){return r.json().then(function(j){if(!r.ok){var e=new Error(j.error||'Error');e.status=r.status;throw e}if(j.token){TOKEN=j.token;try{sessionStorage.setItem('chat_tok',TOKEN)}catch(x){}}return j})})}
+function lock(msg){TOKEN=null;try{sessionStorage.removeItem('chat_tok')}catch(e){}$('app').classList.add('hide');$('gate').classList.remove('hide');$('msg').textContent=msg||'';$('go').disabled=false;clearInterval(timer)}
+function enter(){$('gate').classList.add('hide');$('app').classList.remove('hide');refresh();clearInterval(timer);timer=setInterval(refresh,12000)}
+function fail(e){if(e.status===401||e.status===429||e.status===403)lock(e.message);else console.log(e.message)}
+$('go').onclick=function(){$('go').disabled=true;$('msg').textContent='';api('chats',{password:$('pw').value}).then(function(j){$('pw').value='';chats=j.chats;enter();drawChats()},function(e){lock(e.message)})};
+$('pw').onkeydown=function(e){if(e.key==='Enter')$('go').onclick()};
+$('out').onclick=function(){lock('')};
+function drawChats(){var q=($('sq').value||'').toLowerCase();var l=chats.filter(function(c){return !q||((c.name||'')+' '+(c.email||'')).toLowerCase().indexOf(q)>-1});
+ $('chats').innerHTML=l.map(function(c){return '<div class="ch'+(cur&&cur.uid===c.uid?' on':'')+'" data-u="'+esc(c.uid)+'"><b><span>'+esc(c.name||c.email||c.uid)+'</span>'+(c.unread?'<span class="un">'+c.unread+'</span>':'')+'</b><small>'+(c.lastFrom==='admin'?'You: ':'')+esc(c.lastText)+' · '+fmt(c.lastAt)+'</small></div>'}).join('')||'<div class="empty">No chats yet. Press New.</div>'}
+function refresh(){api('chats').then(function(j){chats=j.chats;drawChats();if(cur)loadThread(true)},fail);if(!$('mainAnn').classList.contains('hide'))loadBc()}
+function loadThread(quiet){if(!cur)return;api('thread',{uid:cur.uid}).then(function(j){var box=$('msgs'),atEnd=box.scrollHeight-box.scrollTop-box.clientHeight<80;
+ box.innerHTML=j.messages.length?j.messages.map(function(m){return '<div class="m '+(m.from==='admin'?'ma':'mu')+'">'+esc(m.text)+'<small>'+(m.from==='admin'?'You':esc(cur.name||'Student'))+' · '+fmt(m.at)+'</small></div>'}).join(''):'<div class="empty">No messages yet. Say hello below.</div>';
+ if(!quiet||atEnd)box.scrollTop=box.scrollHeight;
+ var c=chats.find(function(x){return x.uid===cur.uid});if(c&&c.unread){api('read',{uid:cur.uid}).then(function(){c.unread=0;drawChats()},fail)}},fail)}
+function openChat(c){cur=c;$('hn').textContent=c.name||c.email||c.uid;$('he').textContent=c.email||'';$('form').classList.remove('hide');$('side').classList.add('hide2');$('pane').classList.remove('hide2');$('back').classList.remove('hide');drawChats();loadThread(false)}
+$('chats').onclick=function(e){var el=e.target.closest('.ch');if(!el)return;var c=chats.find(function(x){return x.uid===el.getAttribute('data-u')});if(c)openChat(c)};
+$('back').onclick=function(){$('pane').classList.add('hide2');$('side').classList.remove('hide2');$('back').classList.add('hide')};
+$('sq').oninput=drawChats;
+$('form').onsubmit=function(e){e.preventDefault();var t=$('text').value.trim();if(!t||!cur)return;var b=$('form').querySelector('button');b.disabled=true;
+ api('send',{uid:cur.uid,text:t,name:cur.name,email:cur.email}).then(function(){$('text').value='';b.disabled=false;refresh();setTimeout(function(){loadThread(false)},300)},function(er){b.disabled=false;alert(er.message);fail(er)})};
+$('text').onkeydown=function(e){if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();$('form').requestSubmit()}};
+$('newc').onclick=function(){var d=document.createElement('div');d.id='pick';d.innerHTML='<div class="box"><input id="pq" placeholder="Search a student by name or email…"><div id="pl"></div><button id="px" style="margin-top:8px">Close</button></div>';document.body.appendChild(d);
+ function find(){api('users',{q:$('pq').value}).then(function(j){$('pl').innerHTML=j.users.map(function(u){return '<div class="ch" data-i="'+esc(u.uid)+'" data-n="'+esc(u.name)+'" data-e="'+esc(u.email)+'"><b>'+esc(u.name||'–')+'</b><small>'+esc(u.email)+'</small></div>'}).join('')||'<div class="empty">No match. Students appear here after they sign in once.</div>'},fail)}
+ $('pq').oninput=find;find();$('px').onclick=function(){d.remove()};
+ $('pl').onclick=function(e){var el=e.target.closest('.ch');if(!el)return;d.remove();var c={uid:el.getAttribute('data-i'),name:el.getAttribute('data-n'),email:el.getAttribute('data-e'),unread:0,lastText:'',lastAt:0};if(!chats.some(function(x){return x.uid===c.uid}))chats.unshift(c);else c=chats.find(function(x){return x.uid===c.uid});openChat(c)}};
+$('tChats').onclick=function(){$('tChats').classList.add('on');$('tAnn').classList.remove('on');$('mainChats').classList.remove('hide');$('mainAnn').classList.add('hide')};
+$('tAnn').onclick=function(){$('tAnn').classList.add('on');$('tChats').classList.remove('on');$('mainAnn').classList.remove('hide');$('mainChats').classList.add('hide');loadBc()};
+function loadBc(){api('broadcasts').then(function(j){$('bcl').innerHTML=j.broadcasts.map(function(b){return '<div class="bc"><b>'+esc(b.title||'Announcement')+'</b> <small>'+fmt(b.at)+'</small><div style="white-space:pre-wrap">'+esc(b.text)+'</div><button data-d="'+esc(b.id)+'" style="margin-top:6px">Delete</button></div>'}).join('')||'<div class="empty">Nothing sent yet.</div>'},fail)}
+$('bcl').onclick=function(e){var id=e.target.getAttribute&&e.target.getAttribute('data-d');if(id&&confirm('Remove this announcement for everyone?'))api('delbroadcast',{id:id}).then(loadBc,fail)};
+$('asend').onclick=function(){var t=$('ax').value.trim();if(!t){$('amsg').textContent='Type the announcement first.';return}if(!confirm('Send this to ALL students?'))return;$('asend').disabled=true;
+ api('broadcast',{title:$('at').value,text:t}).then(function(){$('ax').value='';$('at').value='';$('amsg').textContent='Sent ✓';$('asend').disabled=false;loadBc()},function(e){$('amsg').textContent=e.message;$('asend').disabled=false;fail(e)})};
+if(TOKEN)api('chats').then(function(j){chats=j.chats;enter();drawChats()},function(){lock('')});
+</script></body></html>
