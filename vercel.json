@@ -8,11 +8,27 @@
     },
     "api/ai-quiz.js": {
       "maxDuration": 60
+    },
+    "api/admin-chat.js": {
+      "maxDuration": 30
     }
   },
   "headers": [
     {
       "source": "/insights.html",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        }
+      ]
+    },
+    {
+      "source": "/chat.html",
       "headers": [
         {
           "key": "X-Robots-Tag",
