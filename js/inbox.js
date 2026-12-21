@@ -2,6 +2,7 @@
    Needs Firestore (loaded in index.html) and a signed-in student. Load after auth.js / usage.js. */
 (function () {
   'use strict';
+  if (window.__inboxLoaded) return; window.__inboxLoaded = true;   // safe if the script is included twice
   var db, uid, user, msgs = [], bcs = [], isOpen = false, firstLoad = true, sending = false, autoShown = false;
   var SEEN = 'cbt_inbox_seen', FIRST = 'cbt_inbox_first';
   function $(id) { return document.getElementById(id); }
@@ -102,11 +103,11 @@
     db.collection('chats').doc(uid).collection('messages').orderBy('at', 'asc').limitToLast(100).onSnapshot(function (s) {
       msgs = s.docs.map(function (d) { var x = d.data(); return { id: d.id, from: x.from, text: x.text, at: ms(x.at) }; });
       if (ready.m) changed(true); else maybe('m');
-    }, function () { maybe('m'); });
+    }, function (e) { try { console.warn('Inbox (messages):', e && e.message); } catch (x) {} maybe('m'); });
     db.collection('broadcasts').orderBy('at', 'desc').limit(15).onSnapshot(function (s) {
       bcs = s.docs.map(function (d) { var x = d.data(); return { id: d.id, title: x.title || '', text: x.text || '', at: ms(x.at) }; });
       if (ready.b) changed(true); else maybe('b');
-    }, function () { maybe('b'); });
+    }, function (e) { try { console.warn('Inbox (announcements):', e && e.message); } catch (x) {} maybe('b'); });
   }
   function init() {
     if (!window.firebase || !firebase.auth) return;
