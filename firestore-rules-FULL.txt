@@ -40,5 +40,24 @@ service cloud.firestore {
     match /ai_users/{id} {
       allow read, write: if isStatsReader();
     }
+
+    // 6) Messages between you and each student, and announcements to everyone
+    match /chats/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid && request.resource.data.uid == uid;
+      allow read, write: if isStatsReader();
+      match /messages/{mid} {
+        allow read: if request.auth != null && request.auth.uid == uid;
+        allow create: if request.auth != null && request.auth.uid == uid
+                      && request.resource.data.from == 'user'
+                      && request.resource.data.text is string
+                      && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 1000;
+        allow read, write: if isStatsReader();
+      }
+    }
+    match /broadcasts/{id} {
+      allow read: if request.auth != null;
+      allow write: if isStatsReader();
+    }
   }
 }
