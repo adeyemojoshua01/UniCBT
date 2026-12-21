@@ -75,9 +75,17 @@
       }, function () { return _fetch(input, init); });
     };
   }
+  /* make sure the student Messages inbox is loaded even if index.html does not list it */
+  function loadInbox() {
+    if (window.AcademyInbox || document.getElementById('academy-inbox-js') || document.querySelector('script[src*="inbox.js"]')) return;
+    var sc = document.createElement('script'); sc.id = 'academy-inbox-js'; sc.src = 'js/inbox.js'; sc.async = true; document.head.appendChild(sc);
+  }
   function init() {
     if (!window.firebase || !firebase.auth) return;
     tagAiRequests();
+    if (!window.__inboxLoaded && !document.getElementById('inbox-loader')) {          /* the student Messages inbox */
+      var sc = document.createElement('script'); sc.id = 'inbox-loader'; sc.src = 'js/inbox.js'; sc.defer = true; document.head.appendChild(sc);
+    } loadInbox();
     firebase.auth().onAuthStateChanged(function (u) { if (!u) return; user = u; recordAccount(u); if (enteredApp()) begin(u); });
     document.addEventListener('atlas-signed-in', function () { var u = firebase.auth().currentUser; if (u) { user = u; begin(u); } });   /* a visit starts only once the person is really inside */
     var t = 0, iv = setInterval(function () { if (window.app || ++t > 50) { clearInterval(iv); if (window.app) wire(); } }, 200);
