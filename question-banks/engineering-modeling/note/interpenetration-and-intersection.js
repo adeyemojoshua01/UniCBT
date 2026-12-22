@@ -8,9 +8,12 @@ window.CBT_SUBJECT_NOTES['Engineering modeling']['Interpenetration and intersect
 
 @[INTERPENETRATION AND INTERSECTION IN SOLIDS](https://www.youtube.com/playlist?list=PLCZYIJvAKj7D4KL3xWLijEORqeanzEV_z)
 IQ0rBk1sgUY | INTERPENETRATION OF TWO OFFSET CYLINDERS (PIPES) OF UNEQUAL DIAMETER.
-JmZuRWb7piE | INTERPRETATION, Interpenetration Curve Of Intersection Of Two Pipes Of The Same Diameter
 xnVzFcy02v4 | INTERPRETATION, Curve of intersection between two cylinders of unequal diameter
-01Q9x07T_8E | INTERPRETATION, INTERPENETATION, curve of intersection`;
+01Q9x07T_8E | INTERPRETATION, INTERPENETATION, curve of intersection
+
+
+
+@[video](https://youtu.be/uPmUvgG6R_c?si=0z97M1zCWHkM3O4f)`;
 
 window.CBT_SUBJECT_IMAGES = window.CBT_SUBJECT_IMAGES || {};
 window.CBT_SUBJECT_IMAGES['Engineering modeling'] = window.CBT_SUBJECT_IMAGES['Engineering modeling'] || {};
