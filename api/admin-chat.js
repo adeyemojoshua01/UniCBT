@@ -16,7 +16,8 @@ module.exports = async function handler(req, res) {
     const out = { token: a.token };
     const now = new Date();
 
-    if (b.action === 'chats') {
+    if (b.action === 'ping') { /* password check only */ }
+    else if (b.action === 'chats') {
       out.chats = (await fsr.runQuery('', { from: [{ collectionId: 'chats' }], orderBy: [{ field: { fieldPath: 'lastAt' }, direction: 'DESCENDING' }], limit: 200 }))
         .map((c) => ({ uid: c.id, name: c.name || '', email: c.email || '', lastText: c.lastText || '', lastFrom: c.lastFrom || '', lastAt: c.lastAt || 0, unread: c.unreadAdmin || 0 }));
     } else if (b.action === 'thread') {
