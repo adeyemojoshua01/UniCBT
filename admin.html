@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>Private</title>
+<style>
+:root{--bg:#060912;--card:#0e1526;--rule:rgba(239,233,218,.12);--tx:#efe9da;--dim:#9aa3b8;--gold:#d9b24c}
+*{box-sizing:border-box}html,body{height:100%;margin:0}body{background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+button,input{font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--rule);border-radius:10px;padding:9px 14px}button{cursor:pointer}button.gold{background:var(--gold);color:#17110a;border:0;font-weight:700}
+.hide{display:none!important}
+#gate{max-width:340px;margin:16vh auto;text-align:center}#gate h1{font:500 1.7rem Georgia,serif}#gate input{width:100%;margin:10px 0 6px}#gate p{color:#e57d93;min-height:22px}
+#hub{display:flex;flex-direction:column;height:100%}
+#nav{display:flex;align-items:center;gap:6px;padding:8px 10px;border-bottom:1px solid var(--rule);overflow-x:auto;white-space:nowrap}
+#nav b{font:500 1.15rem Georgia,serif;margin-right:8px}
+#tabs{display:flex;gap:6px;flex:1}#tabs button{position:relative}#tabs button.on{background:var(--gold);color:#17110a;border:0;font-weight:700}
+.bd{position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:#c8344f;color:#fff;font:700 .72rem system-ui;display:flex;align-items:center;justify-content:center}
+#panels{flex:1;min-height:0;position:relative}#panels iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:var(--bg)}
+</style></head><body>
+<div id="gate"><h1>Private</h1><input id="pw" type="password" placeholder="Password" autocomplete="current-password"><button class="gold" id="go" style="width:100%">Open</button><p id="msg"></p></div>
+<div id="hub" class="hide">
+ <div id="nav"><b>Console</b><div id="tabs"></div><button id="out">Lock</button></div>
+ <div id="panels"></div>
+</div>
+<script>
+/* ===================================================================================================
+   ADD A NEW PRIVATE PAGE: put your page in the site, then add ONE line to PANELS below. That is all.
+   Rules for a private page so it joins the console:
+     1. It reads its sign-in token from sessionStorage key "adm_tok" (this console sets it after you sign in).
+     2. Its server code checks the password with lib/admin-auth.js (the same ADMIN_PASSWORD).
+     3. If it gets a "not allowed" (401) answer it may tell the console to lock:
+          parent.postMessage({type:'admin-lock'}, location.origin)
+   badge:true  = show the red unread number on the tab (only the Messages page supports this today).
+   =================================================================================================== */
+var PANELS = [
+  { id: 'usage', title: 'Usage',    src: 'insights.html' },
+  { id: 'chat',  title: 'Messages', src: 'chat.html', badge: true }
+  /* , { id: 'example', title: 'Example', src: 'example.html' } */
+];
+var $ = function (i) { return document.getElementById(i); };
+var KEY = 'adm_tok', TOKEN = null, frames = {}, current = null, timer = null;
+try { TOKEN = sessionStorage.getItem(KEY); } catch (e) {}
+
+function api(body) {
+  if (TOKEN && !body.password) body.token = TOKEN;
+  return fetch('/api/admin-chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    .then(function (r) { return r.json().then(function (j) { if (!r.ok) { var e = new Error(j.error || 'Error'); e.status = r.status; throw e; } if (j.token) { TOKEN = j.token; try { sessionStorage.setItem(KEY, TOKEN); } catch (x) {} } return j; }); });
+}
+function lock(msg) {
+  TOKEN = null; try { sessionStorage.removeItem(KEY); } catch (e) {}
+  clearInterval(timer); $('panels').innerHTML = ''; frames = {}; current = null; $('tabs').innerHTML = '';
+  $('hub').classList.add('hide'); $('gate').classList.remove('hide'); $('msg').textContent = msg || ''; $('go').disabled = false;
+}
+function show(id) {
+  current = id;
+  PANELS.forEach(function (p) {
+    var b = $('tab-' + p.id); if (b) b.classList.toggle('on', p.id === id);
+    if (p.id === id && !frames[p.id]) { var f = document.createElement('iframe'); f.title = p.title; f.src = p.src; f.id = 'pn-' + p.id; $('panels').appendChild(f); frames[p.id] = f; }
+    if (frames[p.id]) frames[p.id].classList.toggle('hide', p.id !== id);
+  });
+  try { location.hash = id; } catch (e) {}
+}
+function enter() {
+  $('gate').classList.add('hide'); $('hub').classList.remove('hide'); $('pw').value = '';
+  $('tabs').innerHTML = PANELS.map(function (p) { return '<button id="tab-' + p.id + '" data-id="' + p.id + '">' + p.title + '</button>'; }).join('');
+  var start = (location.hash || '').slice(1); if (!PANELS.some(function (p) { return p.id === start; })) start = PANELS[0].id;
+  show(start); poll(); clearInterval(timer); timer = setInterval(poll, 20000);
+}
+function poll() {                                      // red number on the Messages tab = students waiting for your reply
+  if (!PANELS.some(function (p) { return p.badge; })) return;
+  api({ action: 'chats' }).then(function (j) {
+    var n = j.chats.reduce(function (s, c) { return s + (c.unread || 0); }, 0);
+    PANELS.forEach(function (p) { if (!p.badge) return; var b = $('tab-' + p.id); if (!b) return; var old = b.querySelector('.bd'); if (old) old.remove(); if (n) { var d = document.createElement('span'); d.className = 'bd'; d.textContent = n > 99 ? '99+' : n; b.appendChild(d); } });
+  }, function (e) { if (e.status === 401) lock('Please sign in again.'); });
+}
+$('tabs').onclick = function (e) { var id = e.target.getAttribute && e.target.getAttribute('data-id'); if (id) show(id); };
+$('go').onclick = function () { $('go').disabled = true; $('msg').textContent = ''; api({ action: 'ping', password: $('pw').value }).then(enter, function (e) { lock(e.message); }); };
+$('pw').onkeydown = function (e) { if (e.key === 'Enter') $('go').onclick(); };
+$('out').onclick = function () { lock(''); };
+window.addEventListener('message', function (e) { if (e.origin === location.origin && e.data && e.data.type === 'admin-lock') lock('Please sign in again.'); });
+if (TOKEN) api({ action: 'ping' }).then(enter, function () { lock(''); });
+</script></body></html>
