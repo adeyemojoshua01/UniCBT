@@ -2,6 +2,7 @@
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><title>Private</title>
+<script>if(window.self!==window.top)document.documentElement.classList.add('embed')</script>
 <style>
 :root{--bg:#060912;--card:#0e1526;--card2:#131c31;--rule:rgba(239,233,218,.12);--tx:#efe9da;--dim:#9aa3b8;--gold:#d9b24c}
 *{box-sizing:border-box}html,body{height:100%}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
@@ -20,6 +21,7 @@ button,input,textarea{font:inherit;color:var(--tx);background:var(--card);border
 .empty{margin:auto;color:var(--dim);text-align:center;padding:20px}
 #ann{padding:16px;overflow-y:auto;flex:1;max-width:720px}#ann input,#ann textarea{width:100%;margin:6px 0 10px}#ann textarea{height:130px}.bc{border:1px solid var(--rule);border-radius:12px;padding:10px 12px;margin-bottom:8px;background:var(--card)}.bc small{color:var(--dim)}
 #pick{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:9}#pick .box{background:var(--card);border:1px solid var(--rule);border-radius:16px;width:min(92vw,420px);max-height:80vh;overflow:auto;padding:14px}#pick input{width:100%;margin-bottom:8px}
+.embed .bar b,.embed #out{display:none}
 @media(max-width:760px){#side{width:100%}#side.hide2{display:none}#pane.hide2{display:none}}
 </style></head><body>
 <div id="gate"><h1 style="font:500 1.7rem Georgia,serif">Private</h1><input id="pw" type="password" placeholder="Password" autocomplete="current-password"><button class="gold" id="go" style="width:100%">Open</button><p id="msg"></p></div>
@@ -38,11 +40,11 @@ button,input,textarea{font:inherit;color:var(--tx);background:var(--card);border
 var $=function(i){return document.getElementById(i)};
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function fmt(ms){return ms?new Date(ms).toLocaleString([],{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):''}
-var TOKEN=null;try{TOKEN=sessionStorage.getItem('chat_tok')}catch(e){}
+var TOKEN=null;try{TOKEN=sessionStorage.getItem('adm_tok')}catch(e){}
 var cur=null,chats=[],timer=null;
 function api(action,extra){var b=Object.assign({action:action},extra||{});if(TOKEN)b.token=TOKEN;
- return fetch('/api/admin-chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(function(r){return r.json().then(function(j){if(!r.ok){var e=new Error(j.error||'Error');e.status=r.status;throw e}if(j.token){TOKEN=j.token;try{sessionStorage.setItem('chat_tok',TOKEN)}catch(x){}}return j})})}
-function lock(msg){TOKEN=null;try{sessionStorage.removeItem('chat_tok')}catch(e){}$('app').classList.add('hide');$('gate').classList.remove('hide');$('msg').textContent=msg||'';$('go').disabled=false;clearInterval(timer)}
+ return fetch('/api/admin-chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(function(r){return r.json().then(function(j){if(!r.ok){var e=new Error(j.error||'Error');e.status=r.status;throw e}if(j.token){TOKEN=j.token;try{sessionStorage.setItem('adm_tok',TOKEN)}catch(x){}}return j})})}
+function lock(msg){if(document.documentElement.classList.contains('embed')){try{parent.postMessage({type:'admin-lock'},location.origin)}catch(e){}}TOKEN=null;try{sessionStorage.removeItem('adm_tok')}catch(e){}$('app').classList.add('hide');$('gate').classList.remove('hide');$('msg').textContent=msg||'';$('go').disabled=false;clearInterval(timer)}
 function enter(){$('gate').classList.add('hide');$('app').classList.remove('hide');refresh();clearInterval(timer);timer=setInterval(refresh,12000)}
 function fail(e){if(e.status===401||e.status===429||e.status===403)lock(e.message);else console.log(e.message)}
 $('go').onclick=function(){$('go').disabled=true;$('msg').textContent='';api('chats',{password:$('pw').value}).then(function(j){$('pw').value='';chats=j.chats;enter();drawChats()},function(e){lock(e.message)})};
