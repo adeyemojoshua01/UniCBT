@@ -2,6 +2,7 @@
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><title>Private</title>
+<script>if(window.self!==window.top)document.documentElement.classList.add('embed')</script>
 <style>
 :root{--bg:#060912;--card:#0e1526;--rule:rgba(239,233,218,.12);--tx:#efe9da;--dim:#9aa3b8;--gold:#d9b24c}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
@@ -15,6 +16,7 @@ select,button,input{font:inherit;color:var(--tx);background:var(--card);border:1
 table{width:100%;border-collapse:collapse;font-size:.85rem}th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--rule);white-space:nowrap}th{color:var(--dim);font-weight:600}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
 #gate{max-width:340px;margin:16vh auto;text-align:center}#gate input{width:100%;margin:10px 0 6px}#gate p{color:#e57d93;min-height:22px;margin:6px 0}.hide{display:none}
+.embed #out,.embed .top h1{display:none}.embed .wrap{padding-top:12px}
 </style></head><body>
 <div id="gate"><h1>Private</h1><input id="pw" type="password" placeholder="Password" autocomplete="current-password"><button class="gold" id="go" style="width:100%">Open</button><p id="msg"></p></div>
 <div class="wrap hide" id="app">
@@ -183,7 +185,7 @@ function diag() {
   });
 }
 function done(j) { TOKEN = j.token || null; try { if (TOKEN) sessionStorage.setItem('adm_tok', TOKEN); } catch (e) {} $('out').style.display = TOKEN ? '' : 'none'; $('pw').value = ''; $('msg').textContent = ''; window.__AI = j.ai || []; window.__AIU = j.aiUsers || []; window.__U = j.users || []; show(true); render(j.sessions, j.exams, j.days); if (!j.sessions.length) diag(); else $('diag').classList.add('hide'); }
-function failed(e) { if (e.status !== 401) { show(true); diag(); return; } TOKEN = null; try { sessionStorage.removeItem('adm_tok'); } catch (x) {} show(false); $('msg').textContent = e.status === 401 && !$('pw').value ? '' : e.message; $('go').disabled = false; }
+function failed(e) { if (e.status !== 401) { show(true); diag(); return; } if (document.documentElement.classList.contains('embed')) { try { parent.postMessage({ type: 'admin-lock' }, location.origin); } catch (x) {} } TOKEN = null; try { sessionStorage.removeItem('adm_tok'); } catch (x) {} show(false); $('msg').textContent = e.status === 401 && !$('pw').value ? '' : e.message; $('go').disabled = false; }
 function load() { ask(TOKEN ? { token: TOKEN } : {}).then(done, failed); }
 $('go').onclick = function () { $('go').disabled = true; $('msg').textContent = ''; ask({ password: $('pw').value }).then(done, failed); };
 $('pw').onkeydown = function (e) { if (e.key === 'Enter') $('go').onclick(); };
