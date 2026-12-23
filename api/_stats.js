@@ -50,6 +50,13 @@ function writes(doc, fields, mask, transforms, outcome, info, day, useT, inc) {
     w.push({ update: { name: udoc, fields: { day: { stringValue: day }, uid: { stringValue: u.uid }, name: { stringValue: String(u.name || '').slice(0, 80) }, email: { stringValue: String(u.email || '').slice(0, 120) }, lastAt: { timestampValue: new Date().toISOString() } } },
       updateMask: { fieldPaths: ['day', 'uid', 'name', 'email', 'lastAt'] }, updateTransforms: [inc('requests')].concat(useT) });
   }
+  // one line per request with the exact time, so the dashboard can show AI use for any window (last 10 minutes, etc.)
+  const eu = info.user && info.user.uid ? info.user : { uid: 'anonymous', name: 'Not signed in', email: '' };
+  let id = ''; const cs = 'abcdefghijklmnopqrstuvwxyz0123456789'; for (let i = 0; i < 20; i++) id += cs[Math.floor(Math.random() * cs.length)];
+  const S = (v) => ({ stringValue: String(v == null ? '' : v).slice(0, 120) }), I = (v) => ({ integerValue: String(Math.max(0, Math.round(Number(v) || 0))) });
+  w.push({ update: { name: doc.slice(0, doc.indexOf('/ai_daily/')) + '/ai_events/' + id, fields: {
+    at: { timestampValue: new Date().toISOString() }, day: S(day), provider: fields.provider, outcome: S(outcome), kind: S(info.kind || ''), model: S(info.model),
+    uid: S(eu.uid), name: S(eu.name), email: S(eu.email), tokIn: I(outcome === 'ok' ? info.tokIn : 0), tokOut: I(outcome === 'ok' ? info.tokOut : 0), tokEst: I(info.tokEst ? 1 : 0) } }, currentDocument: { exists: false } });
   return w;
 }
 
