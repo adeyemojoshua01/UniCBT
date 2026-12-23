@@ -16,19 +16,23 @@ select,button,input{font:inherit;color:var(--tx);background:var(--card);border:1
 table{width:100%;border-collapse:collapse;font-size:.85rem}th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--rule);white-space:nowrap}th{color:var(--dim);font-weight:600}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
 #gate{max-width:340px;margin:16vh auto;text-align:center}#gate input{width:100%;margin:10px 0 6px}#gate p{color:#e57d93;min-height:22px;margin:6px 0}.hide{display:none}
+.chip{margin:0 6px 6px 0;padding:6px 13px;border-radius:999px}.chip.on{background:var(--gold);color:#17110a;border:0;font-weight:700}
 .embed #out,.embed .top h1{display:none}.embed .wrap{padding-top:12px}
 </style></head><body>
 <div id="gate"><h1>Private</h1><input id="pw" type="password" placeholder="Password" autocomplete="current-password"><button class="gold" id="go" style="width:100%">Open</button><p id="msg"></p></div>
 <div class="wrap hide" id="app">
- <div class="top"><h1>Usage</h1><div><select id="range"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option></select>
- <button id="reload">Refresh</button> <button id="chk">Check setup</button> <button id="out">Lock</button></div></div>
+ <div class="top"><h1>Usage</h1><div><button id="reload">Refresh</button> <button id="chk">Check setup</button> <button id="out">Lock</button></div></div>
+ <div class="card" id="rangebar" style="margin-top:12px"><div id="chips"></div>
+  <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px">Last <input id="rn" type="number" min="1" value="4" style="width:76px"><select id="ru"><option value="m">minutes</option><option value="h">hours</option><option value="d" selected>days</option></select><button id="rgo">Show</button></div>
+  <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px">From <input id="rf" type="datetime-local"> to <input id="rt" type="datetime-local"><button id="rbt">Show</button></div>
+  <div id="rlabel" style="color:var(--dim);font-size:.82rem;margin-top:8px"></div></div>
  <div class="card hide" id="diag" style="margin-top:16px"></div>
  <h2>Overview</h2><div class="kpis" id="kpis"></div>
- <h2>Visits per day</h2><div class="card"><div class="bars" id="daily"></div><div class="axis" id="dailyAxis"></div></div>
+ <h2>Visits over time <span id="bucketNote" style="text-transform:none;letter-spacing:0;font-weight:400"></span></h2><div class="card"><div class="bars" id="daily"></div><div class="axis" id="dailyAxis"></div></div>
  <div class="grid2"><div><h2>Busiest hours (visits)</h2><div class="card"><div class="bars" id="hours"></div><div class="axis"><span>0h</span><span>6h</span><span>12h</span><span>18h</span><span>23h</span></div></div></div>
  <div><h2>Devices</h2><div class="card" id="devices"></div></div></div>
- <h2>AI quota <span style="text-transform:none;letter-spacing:0;font-weight:400">(days are in UTC)</span></h2>
- <div class="card"><div id="aiAlert"></div><table id="aiTable"></table>
+ <h2>AI quota <span style="text-transform:none;letter-spacing:0;font-weight:400">(kept per day, UTC: a short range shows the whole day)</span></h2>
+ <div class="card"><div id="aiNote" style="color:var(--dim);font-size:.8rem;margin-bottom:8px"></div><div id="aiAlert"></div><table id="aiTable"></table>
  <div class="kpis" id="aiTok" style="margin:14px 0"></div>
  <div class="axis"><span>AI requests per day, all providers</span></div><div class="bars" id="aiDaily" style="height:90px"></div>
  <div class="axis" style="margin-top:14px"><span>Tokens used per day (≈ = estimated)</span></div><div class="bars" id="aiTokDaily" style="height:90px"></div>
@@ -56,8 +60,29 @@ function dayOf(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' +
 function bars(el, vals, labelFn) { var m = Math.max.apply(null, vals.concat([1])); el.innerHTML = vals.map(function (v, i) { return '<i style="height:' + Math.max(2, v / m * 100) + '%" title="' + esc(labelFn(i)) + ': ' + v + '"></i>'; }).join(''); }
 function ts(x) { return typeof x === 'number' ? x : (x && x.toMillis ? x.toMillis() : 0); }
 
+var UNIT = { m: 60e3, h: 3600e3, d: 864e5 };
+var RANGE = { n: 30, u: 'd', live: true, from: 0, to: 0 };
+var CHIPS = [['1 min', 1, 'm'], ['5 min', 5, 'm'], ['10 min', 10, 'm'], ['30 min', 30, 'm'], ['1 hour', 1, 'h'], ['2 hours', 2, 'h'], ['6 hours', 6, 'h'], ['24 hours', 24, 'h'], ['2 days', 2, 'd'], ['4 days', 4, 'd'], ['7 days', 7, 'd'], ['30 days', 30, 'd'], ['90 days', 90, 'd']];
+function ago(ms) { var d = Math.max(0, Date.now() - ms); if (d < 60e3) return 'just now'; var m = Math.round(d / 60e3); if (m < 60) return m + ' min ago'; var h = Math.round(d / 3600e3); if (h < 48) return h + ' h ago'; return Math.round(d / 864e5) + ' days ago'; }
+function spanName(ms) { var m = Math.round(ms / 60e3); if (m < 120) return m + ' minutes'; var h = Math.round(ms / 3600e3); if (h < 48) return h + ' hours'; return Math.round(ms / 864e5) + ' days'; }
+function applyRange() {
+  if (RANGE.live) { RANGE.to = Date.now(); RANGE.from = RANGE.to - RANGE.n * UNIT[RANGE.u]; }
+  $('chips').innerHTML = CHIPS.map(function (c, i) { var on = RANGE.live && RANGE.n === c[1] && RANGE.u === c[2]; return '<button class="chip' + (on ? ' on' : '') + '" data-i="' + i + '">' + c[0] + '</button>'; }).join('');
+  $('rlabel').textContent = 'Showing ' + (RANGE.live ? 'the last ' + spanName(RANGE.to - RANGE.from) + ' · ' : '') + fmt(RANGE.from) + '  →  ' + fmt(RANGE.to);
+}
+function apiDays() { return Math.max(2, Math.min(120, Math.ceil((Date.now() - RANGE.from) / 864e5) + 1)); }
+function inRange(S) { return S.filter(function (s) { var x = ts(s.start); return x >= RANGE.from && x <= RANGE.to; }); }
+function exInRange(E) { var a = dayOf(new Date(RANGE.from)), b = dayOf(new Date(RANGE.to)); return E.filter(function (e) { return e.ts ? (e.ts >= RANGE.from && e.ts <= RANGE.to) : (e.day >= a && e.day <= b); }); }
+function buckets(from, to) {
+  var span = Math.max(to - from, 60e3), step, name;
+  if (span <= 65 * 60e3) { step = 60e3; name = '1 minute'; } else if (span <= 6.1 * 3600e3) { step = 5 * 60e3; name = '5 minutes'; } else if (span <= 25 * 3600e3) { step = 30 * 60e3; name = '30 minutes'; } else if (span <= 3.1 * 864e5) { step = 3600e3; name = '1 hour'; } else { step = 864e5; name = '1 day'; }
+  var start; if (step === 864e5) { var d0 = new Date(from); d0.setHours(0, 0, 0, 0); start = d0.getTime(); } else start = Math.floor(from / step) * step;
+  var n = Math.min(200, Math.max(1, Math.ceil((to - start) / step)));
+  return { start: start, step: step, n: n, name: name, label: function (i) { var t = new Date(start + i * step); return step === 864e5 ? dayOf(t) : (span > 24 * 3600e3 ? dayOf(t) + ' ' : '') + pad(t.getHours()) + ':' + pad(t.getMinutes()); } };
+}
 function render(S, E, days) {
-  var users = {}, perDay = {}, hours = Array(24).fill(0), dev = { mobile: 0, desktop: 0 }, today = dayOf(new Date()), activeToday = {}, dur = 0, durN = 0, ai = 0, installed = 0;
+  var users = {}, perDay = {}, hours = Array(24).fill(0), dev = { mobile: 0, desktop: 0 }, today = dayOf(new Date()), activeToday = {}, dur = 0, durN = 0, ai = 0, installed = 0, online = {};
+  (window.__SALL || S).forEach(function (s) { if (Date.now() - (ts(s.lastSeen) || ts(s.start)) < 300e3) online[s.uid] = 1; });
   S.forEach(function (s) {
     var u = users[s.uid] || (users[s.uid] = { name: s.name, email: s.email, n: 0, views: 0, ai: 0, last: 0 });
     u.n++; u.views += s.views || 0; u.ai += s.ai || 0; u.last = Math.max(u.last, ts(s.lastSeen) || ts(s.start)); if (s.name) { u.name = s.name; u.email = s.email; }
@@ -67,11 +92,12 @@ function render(S, E, days) {
     var d = ts(s.lastSeen) - ts(s.start); if (d > 0 && d < 4 * 3600e3) { dur += d; durN++; }
   });
   var uc = Object.keys(users).length, avgPct = E.length ? Math.round(E.reduce(function (a, e) { return a + (e.pct || 0); }, 0) / E.length) : 0;
-  var kp = [[S.length, 'Visits'], [uc, 'Different people'], [uc ? (S.length / uc).toFixed(1) : 0, 'Visits per person'], [Object.keys(activeToday).length, 'Active today'],
+  var kp = [[S.length, 'Visits'], [uc, 'Different people'], [uc ? (S.length / uc).toFixed(1) : 0, 'Visits per person'], [Object.keys(online).length, 'Online now (5 min)'],
     [durN ? Math.round(dur / durN / 60000) + ' min' : '–', 'Average visit'], [E.length, 'Exams finished'], [avgPct + '%', 'Average score'], [ai, 'AI grading clicks']];
   $('kpis').innerHTML = kp.map(function (k) { return '<div class="k"><b>' + k[0] + '</b><span>' + k[1] + '</span></div>'; }).join('');
-  var labels = [], vals = []; for (var i = days - 1; i >= 0; i--) { var d = dayOf(new Date(Date.now() - i * 864e5)); labels.push(d); vals.push((perDay[d] || { n: 0 }).n); }
-  bars($('daily'), vals, function (i) { return labels[i]; }); $('dailyAxis').innerHTML = '<span>' + labels[0] + '</span><span>' + labels[labels.length - 1] + '</span>';
+  var R = window.__RANGE || { from: Date.now() - days * 864e5, to: Date.now() }, bk = buckets(R.from, R.to), vals = Array(bk.n).fill(0);
+  S.forEach(function (s) { var i = Math.floor((ts(s.start) - bk.start) / bk.step); if (i >= 0 && i < bk.n) vals[i]++; });
+  bars($('daily'), vals, function (i) { return bk.label(i); }); $('dailyAxis').innerHTML = '<span>' + bk.label(0) + '</span><span>' + bk.label(bk.n - 1) + '</span>'; $('bucketNote').textContent = '(each bar = ' + bk.name + ')';
   bars($('hours'), hours, function (i) { return i + ':00'; });
   var tot = dev.mobile + dev.desktop || 1;
   $('devices').innerHTML = '<p>Phone: <b>' + Math.round(dev.mobile / tot * 100) + '%</b> &nbsp; Computer: <b>' + Math.round(dev.desktop / tot * 100) + '%</b></p><p>Opened as an installed app: <b>' + installed + '</b> visits</p>';
@@ -88,7 +114,7 @@ function renderVisits() {
   var list = (window.__S || []).filter(function (s) { return !q || ((s.name || '') + ' ' + (s.email || '')).toLowerCase().indexOf(q) > -1; }).sort(function (a, b) { return ts(b.start) - ts(a.start); });
   $('vcount').textContent = '(' + list.length + ')';
   $('visits').innerHTML = '<tr><th>When</th><th>Name</th><th>Email</th><th>Device</th><th>Time on site</th><th>Screens</th><th>AI</th></tr>' +
-    (list.slice(0, vLimit).map(function (s) { return '<tr><td>' + fmt(ts(s.start)) + '</td><td>' + esc(s.name || '–') + '</td><td>' + esc(s.email) + '</td><td>' + esc(s.device) + (s.installed ? ' (app)' : '') + '</td><td>' + dur(ts(s.start), ts(s.lastSeen)) + '</td><td>' + (s.views || 0) + '</td><td>' + (s.ai || 0) + '</td></tr>'; }).join('') || '<tr><td colspan="7">No visits match.</td></tr>');
+    (list.slice(0, vLimit).map(function (s) { return '<tr><td>' + ago(ts(s.start)) + ' · ' + fmt(ts(s.start)) + '</td><td>' + esc(s.name || '–') + '</td><td>' + esc(s.email) + '</td><td>' + esc(s.device) + (s.installed ? ' (app)' : '') + '</td><td>' + dur(ts(s.start), ts(s.lastSeen)) + '</td><td>' + (s.views || 0) + '</td><td>' + (s.ai || 0) + '</td></tr>'; }).join('') || '<tr><td colspan="7">No visits match.</td></tr>');
   $('more').style.display = list.length > vLimit ? '' : 'none';
 }
 function renderExams() {
@@ -122,7 +148,7 @@ function renderAccounts() {
   S.forEach(function (s) { visits[s.uid] = (visits[s.uid] || 0) + 1; });
   (window.__U || []).forEach(function (u) { map[u.uid] = u; });
   S.forEach(function (s) { if (s.uid && !map[s.uid]) map[s.uid] = { uid: s.uid, name: s.name, email: s.email, fromVisits: true }; });
-  var all = Object.keys(map).map(function (k) { return map[k]; }), days = Number($('range').value), cut = Date.now() - days * 864e5;
+  var all = Object.keys(map).map(function (k) { return map[k]; }), cut = (window.__RANGE || { from: Date.now() - 30 * 864e5 }).from;
   var fresh = all.filter(function (u) { return ts(u.createdAt) >= cut; }).length, never = all.filter(function (u) { return !visits[u.uid]; }).length;
   $('usum').innerHTML = '<b style="color:var(--tx)">' + all.length + '</b> accounts · <b style="color:var(--tx)">' + fresh + '</b> new in this range · <b style="color:var(--tx)">' + never + '</b> with no visits in this range';
   var q = ($('uq').value || '').toLowerCase(), f = $('uf').value;
@@ -168,7 +194,7 @@ window.__render = render;
 var TOKEN = null; try { TOKEN = sessionStorage.getItem('adm_tok'); } catch (e) {}
 function show(on) { $('gate').classList.toggle('hide', on); $('app').classList.toggle('hide', !on); }
 function ask(payload) {
-  payload.days = Number($('range').value);
+  payload.days = apiDays(); payload.since = RANGE.from; payload.until = RANGE.to; payload.fromDay = dayOf(new Date(RANGE.from - 864e5)); if (!RANGE.live) payload.toDay = dayOf(new Date(RANGE.to + 864e5));
   return fetch('/api/admin-stats', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
     .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw Object.assign(new Error(j.error || 'Error'), { status: r.status }); return j; }); });
 }
@@ -184,12 +210,37 @@ function diag() {
     $('diag').innerHTML = '<b style="color:#e57d93">The dashboard cannot reach its data service.</b><br><span style="color:var(--dim)">' + esc(/Unexpected token|JSON/.test(e.message) ? 'The address /api/admin-stats returned a web page instead of data (not found). Make sure admin-stats.js is inside the "api" folder at the top of your project, then redeploy.' : e.message) + '</span>';
   });
 }
-function done(j) { TOKEN = j.token || null; try { if (TOKEN) sessionStorage.setItem('adm_tok', TOKEN); } catch (e) {} $('out').style.display = TOKEN ? '' : 'none'; $('pw').value = ''; $('msg').textContent = ''; window.__AI = j.ai || []; window.__AIU = j.aiUsers || []; window.__U = j.users || []; show(true); render(j.sessions, j.exams, j.days); if (!j.sessions.length) diag(); else $('diag').classList.add('hide'); }
+function evRows(ev, daily) {              // AI requests inside the exact window -> same shape as the daily records
+  var R = {}, U = {}, hdr = {};
+  (daily || []).forEach(function (r) { var k = r.day + '|' + r.provider; if (r.remReq != null || r.limReq != null) hdr[k] = r; });
+  ev.forEach(function (e) {
+    var day = new Date(e.at).toISOString().slice(0, 10), k = day + '|' + e.provider, r = R[k] || (R[k] = { day: day, provider: e.provider, ok: 0, rate_limited: 0, errors: 0, tokIn: 0, tokOut: 0, tokEst: 0, lastLimitAt: 0 });
+    if (e.outcome === 'ok') { r.ok++; r.tokIn += e.tokIn; r.tokOut += e.tokOut; r.tokEst += e.tokEst ? 1 : 0; } else if (e.outcome === 'rate_limited') { r.rate_limited++; r.lastLimitAt = Math.max(r.lastLimitAt, e.at); } else r.errors++;
+    if (e.outcome === 'ok') { var uk = e.uid + '|' + day, u = U[uk] || (U[uk] = { day: day, uid: e.uid, name: e.name, email: e.email, requests: 0, gradings: 0, quizzes: 0, tokIn: 0, tokOut: 0, tokEst: 0, lastAt: 0 }); u.requests++; if (e.kind === 'quiz') u.quizzes++; else u.gradings++; u.tokIn += e.tokIn; u.tokOut += e.tokOut; u.tokEst += e.tokEst ? 1 : 0; u.lastAt = Math.max(u.lastAt, e.at); }
+  });
+  Object.keys(R).forEach(function (k) { var h0 = hdr[k]; if (h0) { R[k].remReq = h0.remReq; R[k].limReq = h0.limReq; } });
+  return { rows: Object.keys(R).map(function (k) { return R[k]; }), users: Object.keys(U).map(function (k) { return U[k]; }) };
+}
+function done(j) { TOKEN = j.token || null; try { if (TOKEN) sessionStorage.setItem('adm_tok', TOKEN); } catch (e) {} $('out').style.display = TOKEN ? '' : 'none'; $('pw').value = ''; $('msg').textContent = ''; var fU = new Date(RANGE.from).toISOString().slice(0, 10), tU = new Date(RANGE.to).toISOString().slice(0, 10); window.__RANGE = RANGE; window.__SALL = j.sessions; window.__AI = (j.ai || []).filter(function (r) { return r.day >= fU && r.day <= tU; }); window.__AIU = (j.aiUsers || []).filter(function (r) { return r.day >= fU && r.day <= tU; }); window.__AIE = !!j.aiEvents; if (j.aiEvents) { var er = evRows(j.aiEvents, j.ai || []); window.__AI = er.rows; window.__AIU = er.users; } $('aiNote').textContent = j.aiEvents ? 'AI numbers below are exact for the selected time window.' : 'AI numbers below are by whole days (UTC) because this window is older than 8 days.'; window.__U = j.users || []; show(true); render(inRange(j.sessions), exInRange(j.exams), j.days); if (!j.sessions.length) diag(); else $('diag').classList.add('hide'); }
 function failed(e) { if (e.status !== 401) { show(true); diag(); return; } if (document.documentElement.classList.contains('embed')) { try { parent.postMessage({ type: 'admin-lock' }, location.origin); } catch (x) {} } TOKEN = null; try { sessionStorage.removeItem('adm_tok'); } catch (x) {} show(false); $('msg').textContent = e.status === 401 && !$('pw').value ? '' : e.message; $('go').disabled = false; }
-function load() { ask(TOKEN ? { token: TOKEN } : {}).then(done, failed); }
+function load() { applyRange(); ask(TOKEN ? { token: TOKEN } : {}).then(done, failed); }
 $('go').onclick = function () { $('go').disabled = true; $('msg').textContent = ''; ask({ password: $('pw').value }).then(done, failed); };
 $('pw').onkeydown = function (e) { if (e.key === 'Enter') $('go').onclick(); };
 $('out').onclick = function () { TOKEN = null; try { sessionStorage.removeItem('adm_tok'); } catch (e) {} show(false); };
-$('reload').onclick = load; $('chk').onclick = diag; $('range').onchange = load;
+$('reload').onclick = load; $('chk').onclick = diag;
+$('chips').onclick = function (e) { var i = e.target.getAttribute && e.target.getAttribute('data-i'); if (i == null) return; var c = CHIPS[i]; RANGE = { n: c[1], u: c[2], live: true, from: 0, to: 0 }; load(); };
+$('rgo').onclick = function () {
+  var n = Number($('rn').value), u = $('ru').value, max = u === 'm' ? 10080 : u === 'h' ? 2880 : 120;
+  if (!(n >= 1) || n > max) { $('rlabel').textContent = 'Choose a number from 1 to ' + max + ' ' + $('ru').options[$('ru').selectedIndex].text + ' (the dashboard keeps 120 days).'; return; }
+  RANGE = { n: Math.round(n), u: u, live: true, from: 0, to: 0 }; load();
+};
+$('rbt').onclick = function () {
+  var f = Date.parse($('rf').value), t = Date.parse($('rt').value);
+  if (isNaN(f) || isNaN(t)) { $('rlabel').textContent = 'Pick both a start and an end date and time.'; return; }
+  if (t <= f) { $('rlabel').textContent = 'The end must be after the start.'; return; }
+  if (Date.now() - f > 120 * 864e5) { $('rlabel').textContent = 'The start is more than 120 days ago; the dashboard keeps 120 days.'; return; }
+  RANGE = { live: false, from: f, to: Math.min(t, Date.now()) }; load();
+};
+setInterval(function () { if (RANGE.live && RANGE.to - RANGE.from <= 864e5 && !document.hidden && TOKEN) load(); }, 30000);   // short ranges refresh by themselves
 load();
 </script></body></html>
