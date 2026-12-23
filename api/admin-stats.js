@@ -41,16 +41,29 @@ function val(v) {
   if ('timestampValue' in v) return Date.parse(v.timestampValue);
   return null;
 }
-async function query(collection, cut, limit, orderField) {
+async function query(collection, cut, limit, orderField, toDay) {
   const tok = await readerToken();
   const sq = { from: [{ collectionId: collection }], orderBy: [{ field: { fieldPath: orderField || 'day' }, direction: 'DESCENDING' }], limit: limit || MAX_DOCS };
-  if (cut) sq.where = { fieldFilter: { field: { fieldPath: 'day' }, op: 'GREATER_THAN_OR_EQUAL', value: { stringValue: cut } } };
+  if (cut) {
+    const lo = { fieldFilter: { field: { fieldPath: 'day' }, op: 'GREATER_THAN_OR_EQUAL', value: { stringValue: cut } } };
+    sq.where = toDay ? { compositeFilter: { op: 'AND', filters: [lo, { fieldFilter: { field: { fieldPath: 'day' }, op: 'LESS_THAN_OR_EQUAL', value: { stringValue: toDay } } }] } } : lo;   // an exact window, not "everything since"
+  }
   const r = await fetch('https://firestore.googleapis.com/v1/projects/' + PROJECT + '/databases/(default)/documents:runQuery', {
     method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify({ structuredQuery: sq })
   });
   const rows = await r.json();
   if (!r.ok) { reader.token = null; throw new Error((rows[0] && rows[0].error && rows[0].error.message) || (rows.error && rows.error.message) || ('Firestore HTTP ' + r.status)); }
   return rows.filter((x) => x.document).map((x) => { const o = {}; const f = x.document.fields || {}; Object.keys(f).forEach((k) => { o[k] = val(f[k]); }); return o; });
+}
+
+async function queryEvents(sinceMs, untilMs) {
+  const tok = await readerToken();
+  const ts = (ms) => ({ timestampValue: new Date(ms).toISOString() });
+  const f = (op, ms) => ({ fieldFilter: { field: { fieldPath: 'at' }, op, value: ts(ms) } });
+  const sq = { from: [{ collectionId: 'ai_events' }], where: { compositeFilter: { op: 'AND', filters: [f('GREATER_THAN_OR_EQUAL', sinceMs), f('LESS_THAN_OR_EQUAL', untilMs)] } }, orderBy: [{ field: { fieldPath: 'at' }, direction: 'DESCENDING' }], limit: 4000 };
+  const r = await fetch('https://firestore.googleapis.com/v1/projects/' + PROJECT + '/databases/(default)/documents:runQuery', { method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify({ structuredQuery: sq }) });
+  const rows = await r.json(); if (!r.ok) throw new Error('events');
+  return rows.filter((x) => x.document).map((x) => { const o = {}; const fl = x.document.fields || {}; Object.keys(fl).forEach((k) => { o[k] = val(fl[k]); }); return o; });
 }
 
 async function diagnose() {
@@ -95,12 +108,18 @@ module.exports = async function handler(req, res) {
     if (body.diag) return res.status(200).json({ token, checks: await diagnose() });
 
     const days = Math.max(1, Math.min(120, Number(body.days) || 30));
-    const cut = dayOf(new Date(Date.now() - days * 864e5));
+    const okDay = (x) => typeof x === 'string' && /^\d{4}-\d\d-\d\d$/.test(x);
+    const cut = okDay(body.fromDay) ? body.fromDay : dayOf(new Date(Date.now() - days * 864e5));
+    const toDay = okDay(body.toDay) ? body.toDay : null;
     const shown = (e) => (OPEN && process.env.OPEN_SHOW_EMAILS !== 'true') ? mask(e) : e;   // open mode hides emails unless you allow them
     await readerToken();   // sign in once, then run both queries
-    const [S, E, A, U, AU] = await Promise.all([query('usage_sessions', cut), query('usage_exams', cut), query('ai_daily', cut).catch(() => []), query('app_users', null, MAX_DOCS, 'createdAt').catch(() => []), query('ai_users', cut).catch(() => [])]);
+    const since = Number(body.since) || 0, until = Number(body.until) || Date.now();
+    const wantEvents = since > Date.now() - 8 * 864e5 && until > since;                   // events are kept as a short, exact log: use them for windows within 8 days
+    const events = wantEvents ? await queryEvents(since, until).catch(() => null) : null;
+    const [S, E, A, U, AU] = await Promise.all([query('usage_sessions', cut, null, null, toDay), query('usage_exams', cut, null, null, toDay), query('ai_daily', cut, null, null, toDay).catch(() => []), query('app_users', null, MAX_DOCS, 'createdAt').catch(() => []), query('ai_users', cut, null, null, toDay).catch(() => [])]);
     return res.status(200).json({
       token, days, ai: A,
+      aiEvents: events && events.map((v) => ({ at: v.at || 0, provider: v.provider, outcome: v.outcome, kind: v.kind, model: v.model, uid: v.uid, name: v.name, email: shown(v.email), tokIn: v.tokIn || 0, tokOut: v.tokOut || 0, tokEst: v.tokEst || 0 })),
       aiUsers: AU.map((v) => ({ day: v.day, uid: v.uid, name: v.name, email: shown(v.email), requests: v.requests || 0, gradings: v.gradings || 0, quizzes: v.quizzes || 0, tokIn: v.tokIn || 0, tokOut: v.tokOut || 0, tokEst: v.tokEst || 0, lastAt: v.lastAt || 0 })),
       users: U.map((v) => ({ uid: v.uid, name: v.name, email: shown(v.email), provider: v.provider, verified: !!v.emailVerified, createdAt: v.createdAt || 0, lastSignIn: v.lastSignIn || 0, lastSeen: v.lastSeen || 0 })),
       sessions: S.map((v) => ({ uid: v.uid, name: v.name, email: shown(v.email), day: v.day, hour: v.hour, views: v.views || 0, ai: v.ai || 0, device: v.device, installed: !!v.installed, start: v.start || 0, lastSeen: v.lastSeen || 0 })),
