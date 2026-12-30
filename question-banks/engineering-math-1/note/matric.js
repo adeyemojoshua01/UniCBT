@@ -2,8 +2,32 @@
 window.CBT_SUBJECT_NOTES = window.CBT_SUBJECT_NOTES || {};
 window.CBT_SUBJECT_NOTES['Engineering math 1'] = window.CBT_SUBJECT_NOTES['Engineering math 1'] || {};
 window.CBT_SUBJECT_NOTES['Engineering math 1']['Matrices'] = `
------
-@[Matrices](https://youtu.be/y6bVhgmy2rw?si=hPJGdJy59zAqgesg)
+
+@[Matrices](https://www.youtube.com/playlist?list=PLybg94GvOJ9En46TNCXL2n6SiqRc_iMB8)
+csgNflj69-Y | Introduction to Linear Algebra: Systems of Linear Equations
+y6bVhgmy2rw | Understanding Matrices and Matrix Notation
+T2Gtt8WygiU | Manipulating Matrices: Elementary Row Operations and Gauss-Jordan Elimination
+biyQzy2yRUA | Types of Matrices and Matrix Addition
+P5GJJ02OG08 | Matrix Multiplication and Associated Properties
+CcbyMH3Noow | Evaluating the Determinant of a Matrix
+gPnWm-IXoAY | The Vector Cross Product
+kWorj5BBy9k | Inverse Matrices and Their Properties
+RdLo-9jh2EM | Solving Systems Using Cramer's Rule
+EP2ghkO0lSk | Understanding Vector Spaces
+tM4TDL9Hj8U | Subspaces and Span
+9kDpbZCK62Y | Linear Independence
+4C9GKyfUQkc | Basis and Dimension
+HZa1RwFHgwU | Change of Basis
+is1cg5yhdds | Linear Transformations on Vector Spaces
+vyYrvhbDhW4 | Image and Kernel
+6nqMegdbxik | Orthogonality and Orthonormality
+zHbfZWZJTGc | The Gram-Schmidt Process
+TQvxWaQnrqI | Finding Eigenvalues and Eigenvectors
+WTLl03D4TNA | Diagonalization
+DUuTx2nbizM | Complex, Hermitian, and Unitary Matrices
+wHAJzemKQW4 | Further Matrix Decompositions: LU, Cholesky, QR, and SVD
+
+
 
 ------
 
