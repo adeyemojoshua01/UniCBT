@@ -7,6 +7,12 @@ window.CBT_SUBJECT_NOTES['Engineering math 1']['Matrices'] = `
 
 ------
 
+
+
+@[Matrices](https://youtu.be/yRwQ7A6jVLk?si=XGDawufxFgwmEKUw)
+
+------
+
 `;
 
 window.CBT_SUBJECT_IMAGES = window.CBT_SUBJECT_IMAGES || {};
