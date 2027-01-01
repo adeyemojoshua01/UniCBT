@@ -1,7 +1,7 @@
 /* sw.js — lean offline fallback. Nothing is pre-stored: your own files are always fetched fresh
    from the network, and a small copy is kept ONLY to open the app when there is no internet.
    VERSION is just a label shown in the footer. */
-var VERSION = '3.2.7';
+var VERSION = '2.0.2';
 var CACHE = 'academycbt-lean';
 var MAX_ENTRIES = 60, MAX_BYTES = 1500000;
 var CDN = ['cdn.jsdelivr.net', 'cdnjs.cloudflare.com', 'www.gstatic.com', 'fonts.googleapis.com', 'fonts.gstatic.com'];
@@ -57,3 +57,24 @@ function cacheFirst(req) {
     });
   });
 }
+
+/* ---------- push notifications ---------- */
+self.addEventListener('push', function (e) {
+  var d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (x) { d = { body: e.data ? e.data.text() : '' }; }
+  e.waitUntil(self.registration.showNotification(d.title || 'AcademyCBT', {
+    body: d.body || '', icon: 'icon-192.png', badge: 'badge-96.png', tag: d.tag || 'academycbt', renotify: true,
+    data: { url: d.url || './index.html#inbox' }
+  }));
+});
+self.addEventListener('notificationclick', function (e) {
+  e.notification.close();
+  var url = (e.notification.data && e.notification.data.url) || './index.html#inbox';
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (list) {
+    for (var i = 0; i < list.length; i++) {
+      var c = list[i];
+      if (c.url.indexOf(self.registration.scope) === 0 && 'focus' in c) { c.postMessage({ type: 'open-inbox' }); return c.focus(); }   // app already open: just show the Messages
+    }
+    return self.clients.openWindow(url);
+  }));
+});
