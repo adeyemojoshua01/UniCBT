@@ -40,6 +40,11 @@ wHAJzemKQW4 | Further Matrix Decompositions: LU, Cholesky, QR, and SVD
 
 
 @[Matrices](https://youtu.be/ZFVFtVbeerI?si=H5p8xWykp2S6Ps9F)
+0:00 what is a matrix ?
+3:12 Basic operations
+6:02 Elementary Row Operation
+
+
 `;
 
 window.CBT_SUBJECT_IMAGES = window.CBT_SUBJECT_IMAGES || {};
