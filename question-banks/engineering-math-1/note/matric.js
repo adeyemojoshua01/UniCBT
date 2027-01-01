@@ -43,6 +43,13 @@ wHAJzemKQW4 | Further Matrix Decompositions: LU, Cholesky, QR, and SVD
 0:00 what is a matrix ?
 3:12 Basic operations
 6:02 Elementary Row Operation
+11:05 Reduced row Echelon form
+19:40 Matrix multiplication
+22:22 Determinant of 2 by 2
+27:18 Determinant of 3 by 3
+31:34 Inverse of a matrix
+36:48 inverse using row reduction
+42:30 Cramer's rule
 
 
 `;
