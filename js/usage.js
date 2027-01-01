@@ -83,6 +83,9 @@
   function init() {
     if (!window.firebase || !firebase.auth) return;
     tagAiRequests();
+    if (!window.__pushLoaded && !document.getElementById('push-loader')) {            /* notification permission */
+      var sp = document.createElement('script'); sp.id = 'push-loader'; sp.src = 'js/push.js'; sp.defer = true; document.head.appendChild(sp);
+    }
     if (!window.__inboxLoaded && !document.getElementById('inbox-loader')) {          /* the student Messages inbox */
       var sc = document.createElement('script'); sc.id = 'inbox-loader'; sc.src = 'js/inbox.js'; sc.defer = true; document.head.appendChild(sc);
     } loadInbox();
