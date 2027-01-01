@@ -1,0 +1,14 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Make notification keys</title>
+<style>body{margin:0;background:#060912;color:#efe9da;font:15px/1.5 system-ui,sans-serif;padding:20px;max-width:640px;margin:auto}h1{font:500 1.6rem Georgia,serif}button{padding:12px 20px;border-radius:12px;border:0;background:#d9b24c;color:#17110a;font-weight:700;font-size:1rem}
+code,textarea{display:block;width:100%;background:#0e1526;border:1px solid rgba(239,233,218,.15);border-radius:10px;padding:10px;color:#efe9da;word-break:break-all;font:13px monospace;margin:6px 0 14px}.w{color:#e57d93}small{color:#9aa3b8}</style></head><body>
+<h1>Make notification keys</h1><p>This page creates the two keys that let your server send phone notifications. They are made inside your own browser. Nothing is sent anywhere.</p>
+<button id="b">Create keys</button><div id="o" style="display:none"><p><b>VAPID_PUBLIC_KEY</b> <small>(not secret)</small></p><code id="pub"></code>
+<p><b>VAPID_PRIVATE_KEY</b> <small class="w">(secret: only Vercel should ever see this)</small></p><code id="pri"></code>
+<p><b>VAPID_SUBJECT</b> <small>(your email, written like this)</small></p><code id="sub">mailto:you@example.com</code>
+<p class="w">Add all three in Vercel → Settings → Environment Variables, then redeploy. Then delete this page from your site. Make the keys only once: new keys later stop old subscriptions working.</p></div>
+<script>
+function b64(buf){var s='';new Uint8Array(buf).forEach(function(x){s+=String.fromCharCode(x)});return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
+window.makeKeys=async function(){var k=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']);
+ var pub=b64(await crypto.subtle.exportKey('raw',k.publicKey)),jwk=await crypto.subtle.exportKey('jwk',k.privateKey);return{pub:pub,pri:jwk.d}};
+document.getElementById('b').onclick=function(){makeKeys().then(function(r){document.getElementById('pub').textContent=r.pub;document.getElementById('pri').textContent=r.pri;document.getElementById('o').style.display='block'})};
+</script></body></html>
