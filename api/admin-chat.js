@@ -2,6 +2,7 @@
 // Actions: chats, thread, send, read, users, broadcast, broadcasts, delbroadcast
 const fsr = require('../lib/firestore-rest');
 const auth = require('../lib/admin-auth');
+const push = require('../lib/push');
 const UID = /^[A-Za-z0-9_-]{6,128}$/;
 const txt = (v, n) => String(v == null ? '' : v).replace(/\r/g, '').trim().slice(0, n);
 const inc = (f) => ({ fieldPath: f, increment: { integerValue: '1' } });
@@ -34,6 +35,7 @@ module.exports = async function handler(req, res) {
         { update: { name: fsr.docName('chats/' + b.uid), fields: fsr.fields(f) }, updateMask: { fieldPaths: mask }, updateTransforms: [inc('unreadUser')] }
       ]);
       out.sent = true;
+      out.push = await push.notify(b.uid, { title: 'New message from AcademyCBT', body: text.slice(0, 120), url: './index.html#inbox', tag: 'msg' });   // phone notification (if they turned it on)
     } else if (b.action === 'read') {
       if (!UID.test(b.uid || '')) return res.status(400).json({ error: 'Bad user.' });
       await fsr.commit([{ update: { name: fsr.docName('chats/' + b.uid), fields: fsr.fields({ unreadAdmin: 0 }) }, updateMask: { fieldPaths: ['unreadAdmin'] } }]);
@@ -46,6 +48,7 @@ module.exports = async function handler(req, res) {
       const text = txt(b.text, 2000), title = txt(b.title, 80); if (!text) return res.status(400).json({ error: 'Type the announcement first.' });
       await fsr.commit([{ update: { name: fsr.docName('broadcasts/' + fsr.newId()), fields: fsr.fields({ title, text, at: now }) }, currentDocument: { exists: false } }]);
       out.sent = true;
+      out.push = await push.notify(null, { title: title || 'Announcement from AcademyCBT', body: text.slice(0, 120), url: './index.html#inbox', tag: 'announce' });
     } else if (b.action === 'broadcasts') {
       out.broadcasts = (await fsr.runQuery('', { from: [{ collectionId: 'broadcasts' }], orderBy: [{ field: { fieldPath: 'at' }, direction: 'DESCENDING' }], limit: 30 })).map((x) => ({ id: x.id, title: x.title || '', text: x.text || '', at: x.at || 0 }));
     } else if (b.action === 'delbroadcast') {
