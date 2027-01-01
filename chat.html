@@ -29,7 +29,7 @@ button,input,textarea{font:inherit;color:var(--tx);background:var(--card);border
  <div class="bar"><b>Messages</b><div class="tabs"><button id="tChats" class="on">Chats</button><button id="tAnn">Announce</button></div><button id="out">Lock</button></div>
  <div class="main" id="mainChats">
   <div id="side"><div class="top"><input id="sq" placeholder="Search chats…"><button id="newc" class="gold">New</button></div><div id="chats"></div></div>
-  <div id="pane" class="hide2"><div id="head"><button id="back" class="hide" style="margin-right:8px">←</button><b id="hn">Choose a chat</b> <small id="he"></small></div><div id="msgs"><div class="empty">Pick a student on the left, or press New to start a chat.</div></div>
+  <div id="pane" class="hide2"><div id="head"><button id="back" class="hide" style="margin-right:8px">←</button><b id="hn">Choose a chat</b> <small id="he"></small> <small id="pst" style="margin-left:8px"></small></div><div id="msgs"><div class="empty">Pick a student on the left, or press New to start a chat.</div></div>
    <form id="form" class="hide"><textarea id="text" placeholder="Write a message…"></textarea><button class="gold" type="submit">Send</button></form></div>
  </div>
  <div class="main hide" id="mainAnn"><div id="ann"><h2 style="margin:0 0 4px;font:500 1.3rem Georgia,serif">Send to everyone</h2><p style="color:var(--dim);margin:0 0 10px">Every student sees this in their Messages the next time they open the app.</p>
@@ -50,6 +50,7 @@ function fail(e){if(e.status===401||e.status===429||e.status===403)lock(e.messag
 $('go').onclick=function(){$('go').disabled=true;$('msg').textContent='';api('chats',{password:$('pw').value}).then(function(j){$('pw').value='';chats=j.chats;enter();drawChats()},function(e){lock(e.message)})};
 $('pw').onkeydown=function(e){if(e.key==='Enter')$('go').onclick()};
 $('out').onclick=function(){lock('')};
+function pnote(j){var p=j&&j.push;if(!p)return '';return p.reason==='not configured'?'':(p.devices?('Notified '+p.sent+' of '+p.devices+' device'+(p.devices===1?'':'s')):'No notifications turned on')}
 function drawChats(){var q=($('sq').value||'').toLowerCase();var l=chats.filter(function(c){return !q||((c.name||'')+' '+(c.email||'')).toLowerCase().indexOf(q)>-1});
  $('chats').innerHTML=l.map(function(c){return '<div class="ch'+(cur&&cur.uid===c.uid?' on':'')+'" data-u="'+esc(c.uid)+'"><b><span>'+esc(c.name||c.email||c.uid)+'</span>'+(c.unread?'<span class="un">'+c.unread+'</span>':'')+'</b><small>'+(c.lastFrom==='admin'?'You: ':'')+esc(c.lastText)+' · '+fmt(c.lastAt)+'</small></div>'}).join('')||'<div class="empty">No chats yet. Press New.</div>'}
 function refresh(){api('chats').then(function(j){chats=j.chats;drawChats();if(cur)loadThread(true)},fail);if(!$('mainAnn').classList.contains('hide'))loadBc()}
@@ -62,7 +63,7 @@ $('chats').onclick=function(e){var el=e.target.closest('.ch');if(!el)return;var 
 $('back').onclick=function(){$('pane').classList.add('hide2');$('side').classList.remove('hide2');$('back').classList.add('hide')};
 $('sq').oninput=drawChats;
 $('form').onsubmit=function(e){e.preventDefault();var t=$('text').value.trim();if(!t||!cur)return;var b=$('form').querySelector('button');b.disabled=true;
- api('send',{uid:cur.uid,text:t,name:cur.name,email:cur.email}).then(function(){$('text').value='';b.disabled=false;refresh();setTimeout(function(){loadThread(false)},300)},function(er){b.disabled=false;alert(er.message);fail(er)})};
+ api('send',{uid:cur.uid,text:t,name:cur.name,email:cur.email}).then(function(j){$('pst').textContent=pnote(j);$('text').value='';b.disabled=false;refresh();setTimeout(function(){loadThread(false)},300)},function(er){b.disabled=false;alert(er.message);fail(er)})};
 $('text').onkeydown=function(e){if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();$('form').requestSubmit()}};
 $('newc').onclick=function(){var d=document.createElement('div');d.id='pick';d.innerHTML='<div class="box"><input id="pq" placeholder="Search a student by name or email…"><div id="pl"></div><button id="px" style="margin-top:8px">Close</button></div>';document.body.appendChild(d);
  function find(){api('users',{q:$('pq').value}).then(function(j){$('pl').innerHTML=j.users.map(function(u){return '<div class="ch" data-i="'+esc(u.uid)+'" data-n="'+esc(u.name)+'" data-e="'+esc(u.email)+'"><b>'+esc(u.name||'–')+'</b><small>'+esc(u.email)+'</small></div>'}).join('')||'<div class="empty">No match. Students appear here after they sign in once.</div>'},fail)}
@@ -73,6 +74,6 @@ $('tAnn').onclick=function(){$('tAnn').classList.add('on');$('tChats').classList
 function loadBc(){api('broadcasts').then(function(j){$('bcl').innerHTML=j.broadcasts.map(function(b){return '<div class="bc"><b>'+esc(b.title||'Announcement')+'</b> <small>'+fmt(b.at)+'</small><div style="white-space:pre-wrap">'+esc(b.text)+'</div><button data-d="'+esc(b.id)+'" style="margin-top:6px">Delete</button></div>'}).join('')||'<div class="empty">Nothing sent yet.</div>'},fail)}
 $('bcl').onclick=function(e){var id=e.target.getAttribute&&e.target.getAttribute('data-d');if(id&&confirm('Remove this announcement for everyone?'))api('delbroadcast',{id:id}).then(loadBc,fail)};
 $('asend').onclick=function(){var t=$('ax').value.trim();if(!t){$('amsg').textContent='Type the announcement first.';return}if(!confirm('Send this to ALL students?'))return;$('asend').disabled=true;
- api('broadcast',{title:$('at').value,text:t}).then(function(){$('ax').value='';$('at').value='';$('amsg').textContent='Sent ✓';$('asend').disabled=false;loadBc()},function(e){$('amsg').textContent=e.message;$('asend').disabled=false;fail(e)})};
+ api('broadcast',{title:$('at').value,text:t}).then(function(j){$('ax').value='';$('at').value='';$('amsg').textContent='Sent ✓ '+pnote(j);$('asend').disabled=false;loadBc()},function(e){$('amsg').textContent=e.message;$('asend').disabled=false;fail(e)})};
 if(TOKEN)api('chats').then(function(j){chats=j.chats;enter();drawChats()},function(){lock('')});
 </script></body></html>
