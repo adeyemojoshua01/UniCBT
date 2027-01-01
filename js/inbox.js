@@ -104,6 +104,7 @@
       msgs = s.docs.map(function (d) { var x = d.data(); return { id: d.id, from: x.from, text: x.text, at: ms(x.at) }; });
       if (ready.m) changed(true); else maybe('m');
     }, function (e) { try { console.warn('Inbox (messages):', e && e.message); } catch (x) {} maybe('m'); });
+    if ((location.hash || '') === '#inbox') setTimeout(open, 800);                      // opened from a notification
     db.collection('broadcasts').orderBy('at', 'desc').limit(15).onSnapshot(function (s) {
       bcs = s.docs.map(function (d) { var x = d.data(); return { id: d.id, title: x.title || '', text: x.text || '', at: ms(x.at) }; });
       if (ready.b) changed(true); else maybe('b');
@@ -114,6 +115,7 @@
     document.addEventListener('atlas-signed-in', function () { var u = firebase.auth().currentUser; if (u) start(u); });
     firebase.auth().onAuthStateChanged(function (u) { if (u && document.documentElement.classList.contains('atlas-authed')) start(u); });
   }
+  if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', function (e) { if (e.data && e.data.type === 'open-inbox' && db) open(); });
   window.AcademyInbox = { open: open };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
